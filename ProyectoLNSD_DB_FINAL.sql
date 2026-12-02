@@ -1,25 +1,29 @@
-/* ============================================================
-   PROYECTO LNSD - SCRIPT DE BASE DE DATOS (versión unificada)
-   Motor: SQL Server. Se ejecuta COMPLETO sobre un servidor limpio: crea la base desde cero.
+﻿/* ============================================================
+   PROYECTO LNSD - SCRIPT DE BASE DE DATOS
+   Motor: SQL Server 2016 o superior.
 
-   PARTE 1. ESTRUCTURA (una sola definición por tabla, en orden de dependencia)
-      1. Seguridad y usuarios            10. Becas
-      2. Áreas académicas                11. Recursos académicos
-      3. Grados, secciones y períodos    12. Comunicación y reportes
-      4. Docentes, estudiantes, encargados 13. Inventario
-      5. Cursos                          14. Recuperación de contraseña
-      6. Matrícula                       15. Auditoría
-      7. Horarios                        16. Configuración del sitio
-      8. Asistencia                      17. Boletería
-      9. Calificaciones                  18. Pautas de actuación (MEP)
+   Proyecto_LNSD_DB
 
-   PARTE 2. DATOS
-      19. Roles, áreas, módulos y permisos base
-      20. Módulos y permisos de los módulos posteriores
-      21. Datos de prueba (usuarios, estudiantes y curso de prueba)
+   PARTE 1. ESTRUCTURA
+       1. Seguridad y usuarios                10. Becas
+       2. Áreas académicas                    11. Recursos académicos
+       3. Grados, secciones, grupos y         12. Notificaciones e informativo
+          períodos                            13. Inventario
+       4. Docentes, estudiantes y encargados  14. Recuperación de contraseña
+       5. Cursos                              15. Auditoría
+       6. Matrícula                           16. Configuración del sitio
+       7. Horarios                            17. Boletería
+       8. Asistencia                          18. Pautas de actuación (MEP)
+       9. Calificaciones
 
-   Para agregar un módulo nuevo: sus tablas van en la PARTE 1 (antes de la sección 19)
-   y su módulo y permisos en la sección 20.
+   PARTE 2. DATOS BASE
+      19. Roles, módulos, permisos y accesos rápidos
+      20. Catálogos: áreas, rubros, configuración de calificaciones,
+          requisitos de beca, categorías de inventario y tipos de notificación
+
+   PARTE 3. DATOS DE PRUEBA (no usar en producción)
+      21. Período, estructura académica, usuarios, personas, horario y matrículas
+
    ============================================================ */
 
 CREATE DATABASE Proyecto_LNSD_DB;
@@ -568,15 +572,9 @@ GO
    Asistencia por clase y fecha, y cierre por período (MCAF-01).
    ============================================================ */
 
-/* ------------------------------------------------------------
-   8.1 Asistencia = una CLASE del horario en una FECHA, por estudiante.
-      - id_horario  -> período, curso, docente, sección (grado) y grupo
-      - id_matricula -> el estudiante en ese período
-   ------------------------------------------------------------ */
-
-
--- "estado": solo 'Ausente' resta a la nota de asistencia (5% de la nota anual); cualquier otro estado
--- (Presente, Tardia, Justificada) cuenta como asistencia. El porcentaje se calcula con los registros del período.
+-- Una fila = un estudiante (id_matricula) en una clase del horario (id_horario) en una fecha.
+-- El horario ya indica período, curso, docente, sección y grupo.
+-- Solo "Ausente" baja el porcentaje de asistencia; Presente, Tardia y Justificada cuentan como asistencia.
 CREATE TABLE Asistencia
 (
     id_asistencia       INT IDENTITY(1,1) NOT NULL,
@@ -619,11 +617,7 @@ CREATE INDEX IX_Asistencia_Fecha
     ON Asistencia(fecha);
 GO
 
-/* ------------------------------------------------------------
-   8.2 Cierre del registro de asistencia por período (MCAF-01-13).
-      Que exista la fila = el período está cerrado.
-      Tabla aparte para no tocar Periodo_Lectivo (Configuración).
-   ------------------------------------------------------------ */
+-- Cierre de la asistencia de un período (MCAF-01-13): si existe la fila, el período está cerrado.
 CREATE TABLE Asistencia_Cierre
 (
     id_periodo   INT NOT NULL,
@@ -673,12 +667,6 @@ CREATE TABLE Rubro_Evaluacion
 );
 GO
 
-INSERT INTO Rubro_Evaluacion (nombre, porcentaje, orden, puntos_minimo, puntos_maximo, cantidad_actividades, peso_manual)
-VALUES (N'Trabajo cotidiano',  50, 1, NULL, NULL, NULL, 0),
-       (N'Pruebas / Exámenes', 35, 2, 15,   30,   2,    1),
-       (N'Tareas',             10, 3, NULL, NULL, NULL, 0);
-GO
-
 -- Actividades de evaluación: cada práctica, examen o tarea que el docente crea en su curso, sección y grupo.
 -- "puntos" es lo que vale la actividad (la nota del estudiante va de 0 a ese valor).
 -- "porcentaje": lo que pesa la actividad en la nota ANUAL; solo se guarda en los rubros de peso manual (pruebas).
@@ -722,7 +710,7 @@ CREATE INDEX IX_Actividad_Clase
     ON Actividad_Evaluacion(id_periodo, id_curso, id_seccion, id_grupo);
 GO
 
--- Notas: una por matrícula y rubro. 
+-- Notas: una por matrícula y rubro.
 -- La matrícula ya trae estudiante, período, grupo y sección.
 -- La nota de cada rubro es el resultado que el docente asigna (0-100).
 CREATE TABLE Nota
@@ -748,7 +736,7 @@ GO
 CREATE INDEX IX_Nota_Actividad ON Nota(id_actividad);
 GO
 
--- Historial de cambios de cada nota. 
+-- Historial de cambios de cada nota.
 CREATE TABLE Nota_Historial
 (
     id_historial INT IDENTITY(1,1) NOT NULL,
@@ -770,7 +758,7 @@ GO
 CREATE INDEX IX_NotaHistorial_Nota_Fecha ON Nota_Historial(id_nota, fecha_cambio DESC);
 GO
 
--- Autorización de correcciones con el período cerrado. 
+-- Autorización de correcciones con el período cerrado.
 -- Una autorización sirve para UN cambio (usada = 1 después).
 CREATE TABLE Correccion_Autorizada
 (
@@ -792,9 +780,8 @@ GO
 CREATE INDEX IX_CorrAut_Nota_Usada ON Correccion_Autorizada(id_nota, usada);
 GO
 
--- Configuración (una sola fila). 
--- nota_minima: mínimo para aprobar.
--- Asistencia = 5% de la nota final (MEP): rubros 95% + asistencia 5% = 100%.
+-- Configuración de calificaciones: una sola fila (id_config = 1), creada en la sección de datos base.
+-- nota_minima: mínimo para aprobar. Asistencia = 5% de la nota final (MEP): rubros 95% + asistencia 5% = 100%.
 CREATE TABLE Configuracion_Calificacion
 (
     id_config INT NOT NULL,
@@ -807,9 +794,6 @@ CREATE TABLE Configuracion_Calificacion
     CONSTRAINT CK_ConfCal_Minima CHECK (nota_minima >= 0 AND nota_minima <= 100),
     CONSTRAINT CK_ConfCal_PctAsist CHECK (porcentaje_asistencia >= 0 AND porcentaje_asistencia < 100)
 );
-GO
-
-INSERT INTO Configuracion_Calificacion (id_config) VALUES (1);
 GO
 
 /* ============================================================
@@ -840,19 +824,6 @@ CREATE TABLE Beca_Requisito
     CONSTRAINT CK_BecaRequisito_Verificacion
         CHECK (verificacion IS NULL OR verificacion IN (N'MatriculaActiva'))
 );
-GO
-
-INSERT INTO Beca_Requisito (nombre, descripcion, obligatorio, verificacion)
-VALUES
-    (N'Condición de vulnerabilidad según SINIRUBE',
-     N'El hogar del estudiante está clasificado en pobreza extrema, pobreza o vulnerabilidad en el SINIRUBE.',
-     1, NULL),
-    (N'Matrícula activa',
-     N'El estudiante tiene matrícula activa en el período lectivo de la beca. La verifica el sistema.',
-     1, N'MatriculaActiva'),
-    (N'Aprobación del grado anterior',
-     N'El estudiante aprobó el grado cursado en el período lectivo anterior.',
-     1, NULL);
 GO
 
 /* ------------------------------------------------------------
@@ -976,11 +947,12 @@ CREATE UNIQUE INDEX UX_Recurso_Curso_Url
 GO
 
 /* ============================================================
-   12. COMUNICACIÓN Y REPORTES
-   Notificaciones, anuncios, reportes anónimos y módulo informativo.
+   12. NOTIFICACIONES E INFORMATIVO
+   Tipos de notificación, destinatarios por rol, notificaciones por usuario
+   y anuncios, actividades y eventos institucionales.
    ============================================================ */
 
-CREATE TABLE dbo.Notificacion_Tipo
+CREATE TABLE Notificacion_Tipo
 (
     id_tipo INT IDENTITY(1,1) NOT NULL,
     codigo NVARCHAR(60) NOT NULL,
@@ -997,7 +969,7 @@ CREATE TABLE dbo.Notificacion_Tipo
 );
 GO
 
-CREATE TABLE dbo.Notificacion_Tipo_Rol
+CREATE TABLE Notificacion_Tipo_Rol
 (
     id_tipo INT NOT NULL,
     rol NVARCHAR(60) NOT NULL,
@@ -1007,12 +979,12 @@ CREATE TABLE dbo.Notificacion_Tipo_Rol
 
     CONSTRAINT FK_NotificacionTipoRol_Tipo
         FOREIGN KEY (id_tipo)
-        REFERENCES dbo.Notificacion_Tipo(id_tipo)
+        REFERENCES Notificacion_Tipo(id_tipo)
         ON DELETE CASCADE
 );
 GO
 
-CREATE TABLE dbo.Notificacion
+CREATE TABLE Notificacion
 (
     id_notificacion BIGINT IDENTITY(1,1) NOT NULL,
     id_usuario INT NOT NULL,
@@ -1031,12 +1003,12 @@ CREATE TABLE dbo.Notificacion
 
     CONSTRAINT FK_Notificacion_Usuario
         FOREIGN KEY (id_usuario)
-        REFERENCES dbo.Usuario(id_usuario)
+        REFERENCES Usuario(id_usuario)
         ON DELETE CASCADE,
 
     CONSTRAINT FK_Notificacion_Tipo
         FOREIGN KEY (id_tipo)
-        REFERENCES dbo.Notificacion_Tipo(id_tipo),
+        REFERENCES Notificacion_Tipo(id_tipo),
 
     CONSTRAINT UQ_Notificacion_Usuario_Evento
         UNIQUE (id_usuario, clave_evento)
@@ -1044,200 +1016,46 @@ CREATE TABLE dbo.Notificacion
 GO
 
 CREATE INDEX IX_Notificacion_Usuario_Leida_Fecha
-    ON dbo.Notificacion(id_usuario, leida, fecha_creacion DESC);
+    ON Notificacion(id_usuario, leida, fecha_creacion DESC);
 GO
 
-/* Tipos de notificaciones disponibles */
-
-INSERT INTO dbo.Notificacion_Tipo
-    (codigo, nombre, modulo, descripcion)
-VALUES
-(N'CALIFICACION_REGISTRADA', N'Calificación registrada',
- N'Calificaciones', N'Se registra una nueva calificación.'),
-
-(N'CALIFICACION_ACTUALIZADA', N'Calificación actualizada',
- N'Calificaciones', N'Se modifica una calificación existente.'),
-
-(N'ASISTENCIA_EXCEPCIONAL', N'Asistencia excepcional',
- N'Asistencia', N'Se registra ausencia, tardía o justificación.'),
-
-(N'HORARIO_ASIGNADO', N'Nuevo horario asignado',
- N'Horarios', N'Se asigna una nueva clase.'),
-
-(N'HORARIO_MODIFICADO', N'Horario modificado',
- N'Horarios', N'Se modifica una clase existente.'),
-
-(N'HORARIO_RETIRADO', N'Horario retirado',
- N'Horarios', N'Se retira o inactiva una clase.'),
-
-(N'ANUNCIO_PUBLICADO', N'Anuncio publicado',
- N'Informativo', N'Se publica un anuncio institucional.'),
-
-(N'ANUNCIO_ACTUALIZADO', N'Anuncio actualizado',
- N'Informativo', N'Se actualiza un anuncio publicado.'),
-
-(N'ACTIVIDAD_PUBLICADA', N'Actividad publicada',
- N'Informativo', N'Se publica una actividad de calendario.'),
-
-(N'ACTIVIDAD_ACTUALIZADA', N'Actividad actualizada',
- N'Informativo', N'Se modifica una actividad publicada.'),
-
-(N'ACTIVIDAD_CANCELADA', N'Actividad cancelada',
- N'Informativo', N'Se cancela una actividad publicada.'),
-
-(N'EVENTO_PUBLICADO', N'Evento publicado',
- N'Informativo', N'Se publica un evento institucional.'),
-
-(N'EVENTO_ACTUALIZADO', N'Evento actualizado',
- N'Informativo', N'Se actualiza un evento institucional.'),
-
-(N'EVENTO_CANCELADO', N'Evento cancelado',
- N'Informativo', N'Se cancela un evento institucional.'),
-
-(N'BECA_APROBADA', N'Beca aprobada',
- N'Becas', N'Se activa o aprueba una beca.'),
-
-(N'BECA_ACTUALIZADA', N'Beca actualizada',
- N'Becas', N'Se actualiza el monto o vigencia de una beca.'),
-
-(N'BECA_CANCELADA', N'Beca cancelada',
- N'Becas', N'Se desactiva o cancela una beca.');
-GO
-
-/* Roles destinatarios predeterminados */
-
-INSERT INTO dbo.Notificacion_Tipo_Rol (id_tipo, rol)
-SELECT t.id_tipo, r.rol
-FROM
+-- Anuncios, actividades del calendario y eventos institucionales.
+-- "eliminado" = borrado lógico.
+CREATE TABLE Informativo_Registro
 (
-    VALUES
-    (N'CALIFICACION_REGISTRADA', N'Estudiante'),
-    (N'CALIFICACION_REGISTRADA', N'Encargado'),
-    (N'CALIFICACION_ACTUALIZADA', N'Estudiante'),
-    (N'CALIFICACION_ACTUALIZADA', N'Encargado'),
+    id_informativo INT IDENTITY(1,1) NOT NULL,
+    tipo NVARCHAR(20) NOT NULL,
+    titulo NVARCHAR(180) NOT NULL,
+    descripcion NVARCHAR(4000) NOT NULL,
+    fecha_publicacion DATETIME2 NOT NULL,
+    fecha_vigencia DATETIME2 NULL,
+    fecha_inicio DATETIME2 NOT NULL,
+    fecha_fin DATETIME2 NULL,
+    hora_inicio TIME NULL,
+    hora_fin TIME NULL,
+    ubicacion NVARCHAR(250) NULL,
+    categoria NVARCHAR(60) NULL,
+    estado NVARCHAR(20) NOT NULL
+        CONSTRAINT DF_Informativo_Estado DEFAULT N'Borrador',
+    eliminado BIT NOT NULL
+        CONSTRAINT DF_Informativo_Eliminado DEFAULT 0,
+    id_usuario_crea INT NULL,
+    fecha_creacion DATETIME2 NOT NULL
+        CONSTRAINT DF_Informativo_Fecha DEFAULT SYSUTCDATETIME(),
 
-    (N'ASISTENCIA_EXCEPCIONAL', N'Estudiante'),
-    (N'ASISTENCIA_EXCEPCIONAL', N'Encargado'),
-
-    (N'HORARIO_ASIGNADO', N'Estudiante'),
-    (N'HORARIO_ASIGNADO', N'Docente'),
-    (N'HORARIO_MODIFICADO', N'Estudiante'),
-    (N'HORARIO_MODIFICADO', N'Docente'),
-    (N'HORARIO_RETIRADO', N'Estudiante'),
-    (N'HORARIO_RETIRADO', N'Docente'),
-
-    (N'ANUNCIO_PUBLICADO', N'Estudiante'),
-    (N'ANUNCIO_PUBLICADO', N'Encargado'),
-    (N'ANUNCIO_PUBLICADO', N'Docente'),
-    (N'ANUNCIO_ACTUALIZADO', N'Docente'),
-
-    (N'ACTIVIDAD_PUBLICADA', N'Estudiante'),
-    (N'ACTIVIDAD_PUBLICADA', N'Encargado'),
-    (N'ACTIVIDAD_PUBLICADA', N'Docente'),
-    (N'ACTIVIDAD_ACTUALIZADA', N'Estudiante'),
-    (N'ACTIVIDAD_ACTUALIZADA', N'Encargado'),
-    (N'ACTIVIDAD_ACTUALIZADA', N'Docente'),
-    (N'ACTIVIDAD_CANCELADA', N'Estudiante'),
-    (N'ACTIVIDAD_CANCELADA', N'Encargado'),
-    (N'ACTIVIDAD_CANCELADA', N'Docente'),
-
-    (N'EVENTO_PUBLICADO', N'Estudiante'),
-    (N'EVENTO_PUBLICADO', N'Encargado'),
-    (N'EVENTO_PUBLICADO', N'Docente'),
-    (N'EVENTO_ACTUALIZADO', N'Estudiante'),
-    (N'EVENTO_ACTUALIZADO', N'Encargado'),
-    (N'EVENTO_ACTUALIZADO', N'Docente'),
-    (N'EVENTO_CANCELADO', N'Estudiante'),
-    (N'EVENTO_CANCELADO', N'Encargado'),
-    (N'EVENTO_CANCELADO', N'Docente'),
-
-    (N'BECA_APROBADA', N'Estudiante'),
-    (N'BECA_APROBADA', N'Encargado'),
-    (N'BECA_ACTUALIZADA', N'Estudiante'),
-    (N'BECA_ACTUALIZADA', N'Encargado'),
-    (N'BECA_CANCELADA', N'Estudiante'),
-    (N'BECA_CANCELADA', N'Encargado')
-) AS r(codigo, rol)
-INNER JOIN dbo.Notificacion_Tipo t
-    ON t.codigo = r.codigo;
-GO
-
-/* Pautas de actuación (plantillas del MEP): información confidencial, solo personal con acceso al módulo.
-   Los destinatarios reales los decide el sistema (responsable, Director y Administrador); estudiantes y encargados nunca. */
-
-INSERT INTO dbo.Notificacion_Tipo
-    (codigo, nombre, modulo, descripcion)
-VALUES
-(N'PAUTA_ABIERTA', N'Expediente de pauta abierto',
- N'Pautas', N'Se activa una pauta de actuación y se abre su expediente.'),
-
-(N'PAUTA_CERRADA', N'Expediente de pauta cerrado',
- N'Pautas', N'Se cierra un expediente de pauta de actuación.'),
-
-(N'PAUTA_FORMULARIO_FINALIZADO', N'Formulario de pauta finalizado',
- N'Pautas', N'Se finaliza un formulario del MEP dentro de un expediente.'),
-
-(N'PAUTA_FORMULARIO_REABIERTO', N'Formulario de pauta reabierto',
- N'Pautas', N'Se reabre para edición un formulario finalizado.');
-GO
-
-INSERT INTO dbo.Notificacion_Tipo_Rol (id_tipo, rol)
-SELECT t.id_tipo, r.rol
-FROM dbo.Notificacion_Tipo t
-CROSS JOIN (VALUES (N'Administrador'), (N'Director'), (N'Docente'), (N'Personal administrativo')) AS r(rol)
-WHERE t.modulo = N'Pautas';
-GO
-
-
-CREATE TABLE Anuncio
-(
-    id_anuncio INT IDENTITY(1,1) NOT NULL,
-    id_usuario INT NOT NULL,
-
-    CONSTRAINT PK_Anuncio PRIMARY KEY (id_anuncio),
-    CONSTRAINT FK_Anuncio_Usuario
-        FOREIGN KEY (id_usuario) REFERENCES Usuario(id_usuario)
+    CONSTRAINT PK_Informativo_Registro PRIMARY KEY (id_informativo),
+    CONSTRAINT CK_Informativo_Tipo
+        CHECK (tipo IN (N'Anuncio', N'Actividad', N'Evento')),
+    CONSTRAINT CK_Informativo_Estado
+        CHECK (estado IN (N'Borrador', N'Programado', N'Publicado')),
+    CONSTRAINT FK_Informativo_Usuario
+        FOREIGN KEY (id_usuario_crea) REFERENCES Usuario(id_usuario)
 );
 GO
 
-CREATE TABLE Reporte_Anonimo
-(
-    id_reporte INT IDENTITY(1,1) NOT NULL,
-    id_usuario INT NULL,
-    reporte NVARCHAR(MAX) NOT NULL,
-
-    CONSTRAINT PK_Reporte_Anonimo PRIMARY KEY (id_reporte),
-    CONSTRAINT FK_Reporte_Anonimo_Usuario
-        FOREIGN KEY (id_usuario) REFERENCES Usuario(id_usuario)
-);
-GO
-
-IF OBJECT_ID(N'dbo.Informativo_Registro', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.Informativo_Registro
-    (
-        id_informativo INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Informativo_Registro PRIMARY KEY,
-        tipo NVARCHAR(20) NOT NULL,
-        titulo NVARCHAR(180) NOT NULL,
-        descripcion NVARCHAR(4000) NOT NULL,
-        fecha_publicacion DATETIME2 NOT NULL,
-        fecha_vigencia DATETIME2 NULL,
-        fecha_inicio DATETIME2 NOT NULL,
-        fecha_fin DATETIME2 NULL,
-        hora_inicio TIME NULL,
-        hora_fin TIME NULL,
-        ubicacion NVARCHAR(250) NULL,
-        categoria NVARCHAR(60) NULL,
-        estado NVARCHAR(20) NOT NULL CONSTRAINT DF_Informativo_Estado DEFAULT N'Borrador',
-        eliminado BIT NOT NULL CONSTRAINT DF_Informativo_Eliminado DEFAULT 0,
-        id_usuario_crea INT NULL,
-        fecha_creacion DATETIME2 NOT NULL CONSTRAINT DF_Informativo_Fecha DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT CK_Informativo_Tipo CHECK (tipo IN (N'Anuncio',N'Actividad',N'Evento')),
-        CONSTRAINT CK_Informativo_Estado CHECK (estado IN (N'Borrador',N'Programado',N'Publicado')),
-        CONSTRAINT FK_Informativo_Usuario FOREIGN KEY (id_usuario_crea) REFERENCES dbo.Usuario(id_usuario)
-    );
-    CREATE INDEX IX_Informativo_Tipo_Fecha_Estado ON dbo.Informativo_Registro(tipo, fecha_inicio, estado) INCLUDE (fecha_publicacion, fecha_vigencia, eliminado);
-END;
+CREATE INDEX IX_Informativo_Tipo_Fecha_Estado
+    ON Informativo_Registro(tipo, fecha_inicio, estado)
+    INCLUDE (fecha_publicacion, fecha_vigencia, eliminado);
 GO
 
 /* ============================================================
@@ -1256,13 +1074,6 @@ CREATE TABLE Categoria_Inv
     CONSTRAINT PK_Categoria_Inv PRIMARY KEY (id_categoria),
     CONSTRAINT UQ_Categoria_Inv_Nombre UNIQUE (nombre)
 );
-GO
-
-INSERT INTO Categoria_Inv (nombre)
-VALUES
-    (N'Papelería'),
-    (N'Suministros de limpieza y materiales de oficina'),
-    (N'Equipo tecnológico');
 GO
 
 -- Artículos de la bodega (MIVF-01-04, 01-14). Quién registra cada cambio queda en Inventario_Movimiento.
@@ -1298,40 +1109,41 @@ CREATE INDEX IX_Inventario_Activo
     ON Inventario(activo, id_categoria);
 GO
 
-IF OBJECT_ID(N'dbo.Inventario_Movimiento', N'U') IS NULL
-BEGIN
-    CREATE TABLE Inventario_Movimiento
-    (
-        id_movimiento       INT IDENTITY(1,1) NOT NULL,
-        id_inventario       INT NOT NULL,
-        tipo                NVARCHAR(10) NOT NULL,
-        cantidad            INT NOT NULL,
-        existencia_resultante INT NOT NULL,
-        fecha               DATETIME2(0) NOT NULL
-            CONSTRAINT DF_InvMov_Fecha DEFAULT SYSDATETIME(),
-        motivo              NVARCHAR(300) NULL,
-        nombre_responsable  NVARCHAR(150) NULL,
-        cedula_responsable  NVARCHAR(30) NULL,
-        id_usuario_registra INT NOT NULL,
+-- Entradas y salidas de la bodega. Cada movimiento guarda la existencia que quedó y quién lo registró.
+CREATE TABLE Inventario_Movimiento
+(
+    id_movimiento INT IDENTITY(1,1) NOT NULL,
+    id_inventario INT NOT NULL,
+    tipo NVARCHAR(10) NOT NULL,
+    cantidad INT NOT NULL,
+    existencia_resultante INT NOT NULL,
+    fecha DATETIME2(0) NOT NULL
+        CONSTRAINT DF_InvMov_Fecha DEFAULT SYSDATETIME(),
+    motivo NVARCHAR(300) NULL,
+    nombre_responsable NVARCHAR(150) NULL,
+    cedula_responsable NVARCHAR(30) NULL,
+    id_usuario_registra INT NOT NULL,
 
-        CONSTRAINT PK_Inventario_Movimiento PRIMARY KEY (id_movimiento),
-        CONSTRAINT CK_InvMov_Tipo CHECK (tipo IN (N'Entrada', N'Salida')),
-        CONSTRAINT CK_InvMov_Cantidad CHECK (cantidad > 0),
-        CONSTRAINT CK_InvMov_Existencia CHECK (existencia_resultante >= 0),
-        -- La salida exige responsable y motivo (MIVF-01-10 y 01-11)
-        CONSTRAINT CK_InvMov_Salida CHECK (
-            tipo = N'Entrada'
-            OR (motivo IS NOT NULL AND nombre_responsable IS NOT NULL AND cedula_responsable IS NOT NULL)),
+    CONSTRAINT PK_Inventario_Movimiento PRIMARY KEY (id_movimiento),
+    CONSTRAINT CK_InvMov_Tipo CHECK (tipo IN (N'Entrada', N'Salida')),
+    CONSTRAINT CK_InvMov_Cantidad CHECK (cantidad > 0),
+    CONSTRAINT CK_InvMov_Existencia CHECK (existencia_resultante >= 0),
+    -- La salida exige responsable y motivo (MIVF-01-10 y 01-11)
+    CONSTRAINT CK_InvMov_Salida CHECK (
+        tipo = N'Entrada'
+        OR (motivo IS NOT NULL AND nombre_responsable IS NOT NULL AND cedula_responsable IS NOT NULL)),
+    CONSTRAINT FK_InvMov_Inventario
+        FOREIGN KEY (id_inventario) REFERENCES Inventario(id_inventario),
+    CONSTRAINT FK_InvMov_Usuario
+        FOREIGN KEY (id_usuario_registra) REFERENCES Usuario(id_usuario)
+);
+GO
 
-        CONSTRAINT FK_InvMov_Inventario
-            FOREIGN KEY (id_inventario) REFERENCES Inventario(id_inventario),
-        CONSTRAINT FK_InvMov_Usuario
-            FOREIGN KEY (id_usuario_registra) REFERENCES Usuario(id_usuario)
-    );
+CREATE INDEX IX_InvMov_Inventario_Fecha
+    ON Inventario_Movimiento(id_inventario, fecha);
 
-    CREATE INDEX IX_InvMov_Inventario_Fecha ON Inventario_Movimiento(id_inventario, fecha);
-    CREATE INDEX IX_InvMov_Fecha ON Inventario_Movimiento(fecha, tipo);
-END
+CREATE INDEX IX_InvMov_Fecha
+    ON Inventario_Movimiento(fecha, tipo);
 GO
 
 /* ============================================================
@@ -1636,24 +1448,144 @@ CREATE INDEX IX_PautaBit_Expediente_Fecha ON Pauta_Bitacora(id_expediente, fecha
 GO
 
 /* ############################################################
-   PARTE 2. DATOS
+   PARTE 2. DATOS BASE
    ############################################################ */
 
 /* ============================================================
-   19. ROLES, ÁREAS, MÓDULOS Y PERMISOS BASE
-   Datos mínimos para que el sistema funcione.
+   19. ROLES, MÓDULOS, PERMISOS Y ACCESOS RÁPIDOS
+   Los nombres de roles y módulos son los que usa la aplicación
+   (RolesSistema y los [RequierePermiso]): no cambiarlos.
    ============================================================ */
 
 INSERT INTO Rol (nombre, descripcion)
 VALUES
-    (N'Administrador', N'Acceso total al sistema.'),
-    (N'Director', N'Dirección de la institución.'),
-    (N'Docente', N'Personal docente.'),
-    (N'Estudiante', N'Estudiantes de la institución.'),
-    (N'Encargado', N'Padre, madre o encargado legal.'),
+    (N'Administrador',           N'Acceso total al sistema.'),
+    (N'Director',                N'Dirección de la institución.'),
+    (N'Docente',                 N'Personal docente.'),
+    (N'Estudiante',              N'Estudiantes de la institución.'),
+    (N'Encargado',               N'Padre, madre o encargado legal.'),
     (N'Personal administrativo', N'Personal administrativo.');
 GO
 
+INSERT INTO Modulo (nombre, descripcion)
+VALUES
+    -- Administración del sistema
+    (N'Usuarios',         N'Alta, edición y activación/desactivación de usuarios.'),
+    (N'Roles',            N'Administración de roles del sistema.'),
+    (N'Permisos',         N'Administración de permisos por rol.'),
+    (N'Auditoria',        N'Historial de accesos al sistema.'),
+    (N'Configuracion',    N'Datos institucionales, períodos lectivos, contenido del sitio y accesos rápidos.'),
+
+    -- Gestión académica
+    (N'Grados',           N'Gestión de grados académicos, grupos y secciones.'),
+    (N'Cursos',           N'Gestión de cursos y oferta académica de la institución.'),
+    (N'Docentes',         N'Expedientes del personal docente: registro, edición, estado y consulta.'),
+    (N'Estudiantes',      N'Expedientes estudiantiles: registro, edición, estado, carné y consulta.'),
+    (N'AsignacionCursos', N'Asignación de cursos a docentes por período lectivo, consulta e historial.'),
+    (N'Matricula',        N'Registro, consulta, modificación, traslados, historial y reportes de matrícula.'),
+    (N'Horarios',         N'Registro, consulta y administración de horarios de clases por período lectivo.'),
+    (N'Asistencia',       N'Registro, consulta, reportes y cierre de la asistencia por clase.'),
+    (N'Calificaciones',   N'Registro, consulta, corrección y seguimiento de calificaciones por curso y período lectivo.'),
+    (N'Becas',            N'Becas socioeconómicas: requisitos, registro, activación, consulta e historial.'),
+    (N'Recursos',         N'Publicación, consulta y supervisión de recursos académicos.'),
+
+    -- Servicios institucionales
+    (N'Informativo',      N'Anuncios institucionales, calendario académico y eventos.'),
+    (N'Boleteria',        N'Generación, validación y control de tiquetes del comedor.'),
+    (N'Inventario',       N'Tipos, artículos, entradas, salidas, existencias y reportes de la bodega institucional.'),
+    (N'Pautas',           N'Pautas de actuación del MEP: expedientes, formularios, documentos imprimibles y cierre.');
+GO
+
+/* Permisos por rol y módulo (1 = permitido): ver, crear, editar, eliminar.
+   Un rol sin fila para un módulo no tiene acceso a ese módulo.
+   Estudiante y Encargado entran a "Mi asistencia" y "Mi beca" por su rol,
+   sin permiso sobre esos módulos. Pautas es confidencial: sin acceso para ellos. */
+INSERT INTO Rol_Permiso (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
+SELECT r.id_rol, m.id_modulo, p.ver, p.crear, p.editar, p.eliminar
+FROM
+(
+    VALUES
+        -- rol                       módulo              ver crear editar eliminar
+        (N'Administrador',           N'Usuarios',         1, 1, 1, 1),
+        (N'Administrador',           N'Roles',            1, 1, 1, 1),
+        (N'Administrador',           N'Permisos',         1, 1, 1, 1),
+        (N'Administrador',           N'Auditoria',        1, 1, 1, 1),
+        (N'Administrador',           N'Configuracion',    1, 1, 1, 1),
+        (N'Administrador',           N'Grados',           1, 1, 1, 0),
+        (N'Administrador',           N'Cursos',           1, 1, 1, 1),
+        (N'Administrador',           N'Docentes',         1, 1, 1, 1),
+        (N'Administrador',           N'Estudiantes',      1, 1, 1, 1),
+        (N'Administrador',           N'AsignacionCursos', 1, 1, 1, 1),
+        (N'Administrador',           N'Matricula',        1, 1, 1, 0),
+        (N'Administrador',           N'Horarios',         1, 1, 1, 0),
+        (N'Administrador',           N'Asistencia',       1, 0, 1, 0),
+        (N'Administrador',           N'Calificaciones',   1, 1, 1, 1),
+        (N'Administrador',           N'Becas',            1, 1, 1, 0),
+        (N'Administrador',           N'Recursos',         1, 0, 0, 0),
+        (N'Administrador',           N'Informativo',      1, 1, 1, 1),
+        (N'Administrador',           N'Boleteria',        1, 1, 1, 1),
+        (N'Administrador',           N'Inventario',       1, 1, 1, 0),
+        (N'Administrador',           N'Pautas',           1, 1, 1, 1),
+
+        (N'Director',                N'Docentes',         1, 0, 0, 0),
+        (N'Director',                N'Estudiantes',      1, 0, 0, 0),
+        (N'Director',                N'AsignacionCursos', 1, 1, 0, 1),
+        (N'Director',                N'Matricula',        1, 1, 1, 0),
+        (N'Director',                N'Horarios',         1, 1, 1, 0),
+        (N'Director',                N'Asistencia',       1, 0, 1, 0),
+        (N'Director',                N'Calificaciones',   1, 0, 1, 0),
+        (N'Director',                N'Becas',            1, 0, 0, 0),
+        (N'Director',                N'Recursos',         1, 0, 0, 0),
+        (N'Director',                N'Informativo',      1, 1, 1, 1),
+        (N'Director',                N'Inventario',       1, 0, 0, 0),
+        (N'Director',                N'Pautas',           1, 1, 1, 0),
+
+        (N'Docente',                 N'Horarios',         1, 0, 0, 0),
+        (N'Docente',                 N'Asistencia',       1, 1, 1, 0),
+        (N'Docente',                 N'Calificaciones',   1, 1, 1, 0),
+        (N'Docente',                 N'Recursos',         1, 1, 1, 1),
+        (N'Docente',                 N'Informativo',      1, 0, 0, 0),
+        (N'Docente',                 N'Pautas',           1, 1, 1, 0),
+
+        (N'Estudiante',              N'Horarios',         1, 0, 0, 0),
+        (N'Estudiante',              N'Calificaciones',   1, 0, 0, 0),
+        (N'Estudiante',              N'Recursos',         1, 0, 0, 0),
+        (N'Estudiante',              N'Informativo',      1, 0, 0, 0),
+
+        (N'Encargado',               N'Horarios',         1, 0, 0, 0),
+        (N'Encargado',               N'Calificaciones',   1, 0, 0, 0),
+        (N'Encargado',               N'Informativo',      1, 0, 0, 0),
+
+        (N'Personal administrativo', N'Matricula',        1, 1, 1, 0),
+        (N'Personal administrativo', N'Inventario',       1, 1, 1, 0),
+        (N'Personal administrativo', N'Pautas',           1, 1, 1, 0)
+) AS p (rol, modulo, ver, crear, editar, eliminar)
+JOIN Rol r ON r.nombre = p.rol
+JOIN Modulo m ON m.nombre = p.modulo;
+GO
+
+/* Accesos rápidos de la página de Inicio (se editan en Configuración). */
+INSERT INTO Acceso_Rapido (nombre, descripcion, icono, enlace, orden, activo)
+VALUES
+    (N'Usuarios',             N'Edición y activación de cuentas del sistema.',          N'bi-people',       N'/Usuario/Index',       1, 1),
+    (N'Roles',                N'Roles y descripción dentro del sistema.',               N'bi-person-badge', N'/Rol/Index',           2, 1),
+    (N'Permisos',             N'Permisos para cada rol.',                               N'bi-shield-lock',  N'/Permiso/Index',       3, 1),
+    (N'Historial de Accesos', N'Auditoría de sesión.',                                  N'bi-journal-text', N'/Auditoria/Index',     4, 1),
+    (N'Configuración',        N'Datos institucionales, períodos y contenido del sitio.', N'bi-gear',         N'/Configuracion/Index', 5, 1);
+GO
+
+INSERT INTO Acceso_Rapido_Rol (id_acceso, id_rol)
+SELECT a.id_acceso, r.id_rol
+FROM Acceso_Rapido a
+CROSS JOIN Rol r
+WHERE r.nombre = N'Administrador';
+GO
+
+/* ============================================================
+   20. CATÁLOGOS DEL SISTEMA
+   ============================================================ */
+
+-- Áreas académicas
 INSERT INTO Area_Academica (nombre, estado)
 VALUES
     (N'Matemáticas', 1),
@@ -1663,539 +1595,307 @@ VALUES
     (N'Arte', 1);
 GO
 
-INSERT INTO Modulo (nombre, descripcion)
+-- Rubros de evaluación del MEP (95% de la nota anual; la asistencia aporta el 5% restante)
+INSERT INTO Rubro_Evaluacion (nombre, porcentaje, orden, puntos_minimo, puntos_maximo, cantidad_actividades, peso_manual)
 VALUES
-    (N'Usuarios', N'Alta, edición y activación/desactivación de usuarios.'),
-    (N'Roles', N'Administración de roles del sistema.'),
-    (N'Permisos', N'Administración de permisos por rol.'),
-    (N'Auditoria', N'Historial de accesos al sistema.'),
-    (N'Configuracion', N'Datos institucionales, períodos lectivos, contenido del sitio y accesos rápidos.'),
-    (N'Boleteria', N'Generación, validación y control de tiquetes del comedor.'),
-    (N'Grados', N'Gestión de grados académicos, grupos y secciones.'),
-    (N'Cursos', N'Gestión de cursos y oferta académica de la institución.'),
-    (N'Docentes', N'Expedientes del personal docente: registro, edición, estado y consulta.'),
-    (N'Estudiantes', N'Expedientes estudiantiles: registro, edición, estado, carné y consulta.'),
-    (N'Recursos', N'Publicación, consulta y supervisión de recursos académicos.'),
-    (N'AsignacionCursos', N'Asignación de cursos a docentes por período lectivo, consulta e historial.'),
-    (N'Matriculas', N'Registro, consulta, modificación, traslados, historial y reportes de matrícula.'),
-    (N'Matricula', N'Registro, consulta, edición, traslados e informes de matrícula.');
+    (N'Trabajo cotidiano',  50, 1, NULL, NULL, NULL, 0),
+    (N'Pruebas / Exámenes', 35, 2, 15,   30,   2,    1),
+    (N'Tareas',             10, 3, NULL, NULL, NULL, 0);
 GO
 
-/* Permisos por rol y módulo: ver, crear, editar, eliminar. */
-INSERT INTO Rol_Permiso
-(
-    id_rol,
-    id_modulo,
-    puede_ver,
-    puede_crear,
-    puede_editar,
-    puede_eliminar
-)
-SELECT
-    r.id_rol,
-    m.id_modulo,
-    p.ver,
-    p.crear,
-    p.editar,
-    p.eliminar
-FROM
-(
-    VALUES
-        -- Administrador
-        (N'Administrador',           N'Usuarios',         1, 1, 1, 1),
-        (N'Administrador',           N'Roles',            1, 1, 1, 1),
-        (N'Administrador',           N'Permisos',         1, 1, 1, 1),
-        (N'Administrador',           N'Auditoria',        1, 1, 1, 1),
-        (N'Administrador',           N'Configuracion',    1, 1, 1, 1),
-        (N'Administrador',           N'Boleteria',        1, 1, 1, 1),
-        (N'Administrador',           N'Grados',           1, 1, 1, 0),
-        (N'Administrador',           N'Cursos',           1, 1, 1, 1),
-        (N'Administrador',           N'Docentes',         1, 1, 1, 1),
-        (N'Administrador',           N'Estudiantes',      1, 1, 1, 1),
-        (N'Administrador',           N'Recursos',         1, 0, 0, 0),
-        (N'Administrador',           N'AsignacionCursos', 1, 1, 1, 1),
-        (N'Administrador',           N'Matriculas',       1, 1, 1, 1),
-        (N'Administrador',           N'Matricula',        1, 1, 1, 0),
-
-        -- Director
-        (N'Director',                N'Docentes',         1, 0, 0, 0),
-        (N'Director',                N'Estudiantes',      1, 0, 0, 0),
-        (N'Director',                N'Recursos',         1, 0, 0, 0),
-        (N'Director',                N'AsignacionCursos', 1, 1, 0, 1),
-        (N'Director',                N'Matricula',        1, 1, 1, 0),
-
-        -- Docente
-        (N'Docente',                 N'Recursos',         1, 1, 1, 1),
-
-        -- Estudiante
-        (N'Estudiante',              N'Recursos',         1, 0, 0, 0),
-
-        -- Personal administrativo
-        (N'Personal administrativo', N'Matriculas',       1, 1, 1, 1),
-        (N'Personal administrativo', N'Matricula',        1, 1, 1, 0)
-) AS p (rol, modulo, ver, crear, editar, eliminar)
-JOIN Rol r ON r.nombre = p.rol
-JOIN Modulo m ON m.nombre = p.modulo;
+-- Configuración de calificaciones: nota mínima 70, asistencia 5% (valores por defecto de la tabla)
+INSERT INTO Configuracion_Calificacion (id_config)
+VALUES (1);
 GO
 
-INSERT INTO Acceso_Rapido
-(
-    nombre,
-    descripcion,
-    icono,
-    enlace,
-    orden,
-    activo
-)
+-- Requisitos de elegibilidad para becas socioeconómicas
+INSERT INTO Beca_Requisito (nombre, descripcion, obligatorio, verificacion)
 VALUES
-    (N'Usuarios', N'Edición y activación de cuentas del sistema.', N'bi-people', N'/Usuario/Index', 1, 1),
-    (N'Roles', N'Roles y descripción dentro del sistema.', N'bi-person-badge', N'/Rol/Index', 2, 1),
-    (N'Permisos', N'Permisos para cada rol.', N'bi-shield-lock', N'/Permiso/Index', 3, 1),
-    (N'Historial de Accesos', N'Auditoría de sesión.', N'bi-journal-text', N'/Auditoria/Index', 4, 1),
-    (N'Configuración', N'Datos institucionales, períodos y contenido del sitio.', N'bi-gear', N'/Configuracion/Index', 5, 1);
+    (N'Condición de vulnerabilidad según SINIRUBE',
+     N'El hogar del estudiante está clasificado en pobreza extrema, pobreza o vulnerabilidad en el SINIRUBE.',
+     1, NULL),
+    (N'Matrícula activa',
+     N'El estudiante tiene matrícula activa en el período lectivo de la beca. La verifica el sistema.',
+     1, N'MatriculaActiva'),
+    (N'Aprobación del grado anterior',
+     N'El estudiante aprobó el grado cursado en el período lectivo anterior.',
+     1, NULL);
 GO
 
-INSERT INTO Acceso_Rapido_Rol (id_acceso, id_rol)
-SELECT
-    a.id_acceso,
-    r.id_rol
-FROM Acceso_Rapido a
-CROSS JOIN Rol r
-WHERE r.nombre = N'Administrador';
+-- Categorías de la bodega
+INSERT INTO Categoria_Inv (nombre)
+VALUES
+    (N'Papelería'),
+    (N'Suministros de limpieza y materiales de oficina'),
+    (N'Equipo tecnológico');
 GO
 
-/* ============================================================
-   20. MÓDULOS POSTERIORES Y SUS PERMISOS
-   Horarios, Calificaciones, Asistencia, Becas, Informativo, Inventario y Pautas. Estudiante y Encargado sin fila = sin acceso al módulo.
-   ============================================================ */
+-- Tipos de notificación. Los códigos son los que genera NotificacionService: no cambiarlos.
+INSERT INTO Notificacion_Tipo (codigo, nombre, modulo, descripcion)
+VALUES
+    (N'CALIFICACION_REGISTRADA',     N'Calificación registrada',         N'Calificaciones', N'Se registra una nueva calificación.'),
+    (N'CALIFICACION_ACTUALIZADA',    N'Calificación actualizada',        N'Calificaciones', N'Se modifica una calificación existente.'),
 
--- Horarios
-IF NOT EXISTS (SELECT 1 FROM Modulo WHERE nombre = N'Horarios')
-    INSERT INTO Modulo (nombre, descripcion)
-    VALUES (N'Horarios', N'Registro, consulta y administración de horarios de clases por período lectivo.');
+    (N'ASISTENCIA_EXCEPCIONAL',      N'Asistencia excepcional',          N'Asistencia',     N'Se registra ausencia, tardía o justificación.'),
+
+    (N'HORARIO_ASIGNADO',            N'Nuevo horario asignado',          N'Horarios',       N'Se asigna una nueva clase.'),
+    (N'HORARIO_MODIFICADO',          N'Horario modificado',              N'Horarios',       N'Se modifica una clase existente.'),
+    (N'HORARIO_RETIRADO',            N'Horario retirado',                N'Horarios',       N'Se retira o inactiva una clase.'),
+
+    (N'ANUNCIO_PUBLICADO',           N'Anuncio publicado',               N'Informativo',    N'Se publica un anuncio institucional.'),
+    (N'ANUNCIO_ACTUALIZADO',         N'Anuncio actualizado',             N'Informativo',    N'Se actualiza un anuncio publicado.'),
+    (N'ANUNCIO_CANCELADO',           N'Anuncio cancelado',               N'Informativo',    N'Se elimina un anuncio publicado.'),
+    (N'ACTIVIDAD_PUBLICADA',         N'Actividad publicada',             N'Informativo',    N'Se publica una actividad de calendario.'),
+    (N'ACTIVIDAD_ACTUALIZADA',       N'Actividad actualizada',           N'Informativo',    N'Se modifica una actividad publicada.'),
+    (N'ACTIVIDAD_CANCELADA',         N'Actividad cancelada',             N'Informativo',    N'Se cancela una actividad publicada.'),
+    (N'EVENTO_PUBLICADO',            N'Evento publicado',                N'Informativo',    N'Se publica un evento institucional.'),
+    (N'EVENTO_ACTUALIZADO',          N'Evento actualizado',              N'Informativo',    N'Se actualiza un evento institucional.'),
+    (N'EVENTO_CANCELADO',            N'Evento cancelado',                N'Informativo',    N'Se cancela un evento institucional.'),
+
+    (N'BECA_APROBADA',               N'Beca aprobada',                   N'Becas',          N'Se activa o aprueba una beca.'),
+    (N'BECA_ACTUALIZADA',            N'Beca actualizada',                N'Becas',          N'Se actualiza el monto o vigencia de una beca.'),
+    (N'BECA_CANCELADA',              N'Beca cancelada',                  N'Becas',          N'Se desactiva o cancela una beca.'),
+
+    -- Pautas: información confidencial; nunca se notifica a estudiantes ni encargados
+    (N'PAUTA_ABIERTA',               N'Expediente de pauta abierto',     N'Pautas',         N'Se activa una pauta de actuación y se abre su expediente.'),
+    (N'PAUTA_CERRADA',               N'Expediente de pauta cerrado',     N'Pautas',         N'Se cierra un expediente de pauta de actuación.'),
+    (N'PAUTA_FORMULARIO_FINALIZADO', N'Formulario de pauta finalizado',  N'Pautas',         N'Se finaliza un formulario del MEP dentro de un expediente.'),
+    (N'PAUTA_FORMULARIO_REABIERTO',  N'Formulario de pauta reabierto',   N'Pautas',         N'Se reabre para edición un formulario finalizado.');
 GO
 
-INSERT INTO Rol_Permiso (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
-SELECT r.id_rol, m.id_modulo, p.ver, p.crear, p.editar, p.eliminar
-FROM (VALUES
-        (N'Administrador', 1, 1, 1, 0),
-        (N'Director',      1, 1, 1, 0),
-        (N'Docente',       1, 0, 0, 0),
-        (N'Estudiante',    1, 0, 0, 0),
-        (N'Encargado',     1, 0, 0, 0)
-     ) AS p(rol, ver, crear, editar, eliminar)
-JOIN Rol r ON r.nombre = p.rol
-JOIN Modulo m ON m.nombre = N'Horarios'
-WHERE NOT EXISTS (SELECT 1 FROM Rol_Permiso rp
-                  WHERE rp.id_rol = r.id_rol AND rp.id_modulo = m.id_modulo);
-GO
-
--- Calificaciones
-IF NOT EXISTS (SELECT 1 FROM Modulo WHERE nombre = N'Calificaciones')
-    INSERT INTO Modulo (nombre, descripcion)
-    VALUES (N'Calificaciones', N'Registro, consulta, corrección y seguimiento de calificaciones por curso y período lectivo.');
-GO
-
-INSERT INTO Rol_Permiso (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
-SELECT r.id_rol, m.id_modulo, p.ver, p.crear, p.editar, p.eliminar
-FROM (VALUES
-        (N'Administrador', 1, 1, 1, 1),
-        (N'Director',      1, 0, 1, 0),
-        (N'Docente',       1, 1, 1, 0),
-        (N'Estudiante',    1, 0, 0, 0),
-        (N'Encargado',     1, 0, 0, 0)
-     ) AS p(rol, ver, crear, editar, eliminar)
-JOIN Rol r ON r.nombre = p.rol
-JOIN Modulo m ON m.nombre = N'Calificaciones'
-WHERE NOT EXISTS (SELECT 1 FROM Rol_Permiso rp
-                  WHERE rp.id_rol = r.id_rol AND rp.id_modulo = m.id_modulo);
-GO
-
--- Asistencia
-/* ------------------------------------------------------------
-   Módulo y permisos.
-      - Docente: Ver (sus reportes), Crear (pasar lista), Editar (corregir, MCAF-01-05)
-      - Administrador y Director: Ver (consulta y reportes) y Editar (cerrar período)
-      - Estudiante y Encargado entran por su rol a "Mi asistencia" y solo
-        ven lo propio; no necesitan permiso sobre el módulo.
-   ------------------------------------------------------------ */
-IF NOT EXISTS (SELECT 1 FROM Modulo WHERE nombre = N'Asistencia')
-    INSERT INTO Modulo (nombre, descripcion)
-    VALUES (N'Asistencia', N'Registro, consulta, reportes y cierre de la asistencia por clase.');
-GO
-
-INSERT INTO Rol_Permiso (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
-SELECT r.id_rol, m.id_modulo, p.ver, p.crear, p.editar, p.eliminar
+-- Roles que reciben cada tipo de notificación (se editan desde la aplicación)
+INSERT INTO Notificacion_Tipo_Rol (id_tipo, rol)
+SELECT t.id_tipo, r.rol
 FROM
 (
     VALUES
-        (N'Administrador', 1, 0, 1, 0),
-        (N'Director',      1, 0, 1, 0),
-        (N'Docente',       1, 1, 1, 0)
-) AS p (rol, ver, crear, editar, eliminar)
-JOIN Rol r ON r.nombre = p.rol
-JOIN Modulo m ON m.nombre = N'Asistencia';
+        (N'CALIFICACION_REGISTRADA',     N'Estudiante'),
+        (N'CALIFICACION_REGISTRADA',     N'Encargado'),
+        (N'CALIFICACION_ACTUALIZADA',    N'Estudiante'),
+        (N'CALIFICACION_ACTUALIZADA',    N'Encargado'),
+
+        (N'ASISTENCIA_EXCEPCIONAL',      N'Estudiante'),
+        (N'ASISTENCIA_EXCEPCIONAL',      N'Encargado'),
+
+        (N'HORARIO_ASIGNADO',            N'Estudiante'),
+        (N'HORARIO_ASIGNADO',            N'Docente'),
+        (N'HORARIO_MODIFICADO',          N'Estudiante'),
+        (N'HORARIO_MODIFICADO',          N'Docente'),
+        (N'HORARIO_RETIRADO',            N'Estudiante'),
+        (N'HORARIO_RETIRADO',            N'Docente'),
+
+        (N'ANUNCIO_PUBLICADO',           N'Estudiante'),
+        (N'ANUNCIO_PUBLICADO',           N'Encargado'),
+        (N'ANUNCIO_PUBLICADO',           N'Docente'),
+        (N'ANUNCIO_ACTUALIZADO',         N'Docente'),
+        (N'ANUNCIO_CANCELADO',           N'Estudiante'),
+        (N'ANUNCIO_CANCELADO',           N'Encargado'),
+        (N'ANUNCIO_CANCELADO',           N'Docente'),
+
+        (N'ACTIVIDAD_PUBLICADA',         N'Estudiante'),
+        (N'ACTIVIDAD_PUBLICADA',         N'Encargado'),
+        (N'ACTIVIDAD_PUBLICADA',         N'Docente'),
+        (N'ACTIVIDAD_ACTUALIZADA',       N'Estudiante'),
+        (N'ACTIVIDAD_ACTUALIZADA',       N'Encargado'),
+        (N'ACTIVIDAD_ACTUALIZADA',       N'Docente'),
+        (N'ACTIVIDAD_CANCELADA',         N'Estudiante'),
+        (N'ACTIVIDAD_CANCELADA',         N'Encargado'),
+        (N'ACTIVIDAD_CANCELADA',         N'Docente'),
+
+        (N'EVENTO_PUBLICADO',            N'Estudiante'),
+        (N'EVENTO_PUBLICADO',            N'Encargado'),
+        (N'EVENTO_PUBLICADO',            N'Docente'),
+        (N'EVENTO_ACTUALIZADO',          N'Estudiante'),
+        (N'EVENTO_ACTUALIZADO',          N'Encargado'),
+        (N'EVENTO_ACTUALIZADO',          N'Docente'),
+        (N'EVENTO_CANCELADO',            N'Estudiante'),
+        (N'EVENTO_CANCELADO',            N'Encargado'),
+        (N'EVENTO_CANCELADO',            N'Docente'),
+
+        (N'BECA_APROBADA',               N'Estudiante'),
+        (N'BECA_APROBADA',               N'Encargado'),
+        (N'BECA_ACTUALIZADA',            N'Estudiante'),
+        (N'BECA_ACTUALIZADA',            N'Encargado'),
+        (N'BECA_CANCELADA',              N'Estudiante'),
+        (N'BECA_CANCELADA',              N'Encargado'),
+
+        (N'PAUTA_ABIERTA',               N'Administrador'),
+        (N'PAUTA_ABIERTA',               N'Director'),
+        (N'PAUTA_ABIERTA',               N'Docente'),
+        (N'PAUTA_ABIERTA',               N'Personal administrativo'),
+        (N'PAUTA_CERRADA',               N'Administrador'),
+        (N'PAUTA_CERRADA',               N'Director'),
+        (N'PAUTA_CERRADA',               N'Docente'),
+        (N'PAUTA_CERRADA',               N'Personal administrativo'),
+        (N'PAUTA_FORMULARIO_FINALIZADO', N'Administrador'),
+        (N'PAUTA_FORMULARIO_FINALIZADO', N'Director'),
+        (N'PAUTA_FORMULARIO_FINALIZADO', N'Docente'),
+        (N'PAUTA_FORMULARIO_FINALIZADO', N'Personal administrativo'),
+        (N'PAUTA_FORMULARIO_REABIERTO',  N'Administrador'),
+        (N'PAUTA_FORMULARIO_REABIERTO',  N'Director'),
+        (N'PAUTA_FORMULARIO_REABIERTO',  N'Docente'),
+        (N'PAUTA_FORMULARIO_REABIERTO',  N'Personal administrativo')
+) AS r (codigo, rol)
+JOIN Notificacion_Tipo t ON t.codigo = r.codigo;
 GO
 
--- Becas
-/* ------------------------------------------------------------
-   Módulo y permisos.
-      - Administrador: Ver, Crear (registrar), Editar (actualizar,
-        activar, desactivar y administrar requisitos).
-      - Director: Ver (lista, búsqueda e historial).
-      - Estudiante y Encargado entran por su rol a "Mi beca" y solo
-        ven lo propio; no necesitan permiso sobre el módulo.
-   ------------------------------------------------------------ */
-IF NOT EXISTS (SELECT 1 FROM Modulo WHERE nombre = N'Becas')
-    INSERT INTO Modulo (nombre, descripcion)
-    VALUES (N'Becas', N'Becas socioeconómicas: requisitos, registro, activación, consulta e historial.');
-GO
-
-INSERT INTO Rol_Permiso (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
-SELECT r.id_rol, m.id_modulo, p.ver, p.crear, p.editar, p.eliminar
-FROM
-(
-    VALUES
-        (N'Administrador', 1, 1, 1, 0),
-        (N'Director',      1, 0, 0, 0)
-) AS p (rol, ver, crear, editar, eliminar)
-JOIN Rol r ON r.nombre = p.rol
-JOIN Modulo m ON m.nombre = N'Becas';
-GO
-
--- Informativo
-/* Registra el módulo y sus permisos. Los nombres de roles deben existir previamente. */
-IF NOT EXISTS (SELECT 1 FROM dbo.Modulo WHERE nombre = N'Informativo')
-    INSERT INTO dbo.Modulo(nombre, descripcion) VALUES (N'Informativo', N'Anuncios institucionales, calendario académico y eventos');
-GO
-
-DECLARE @ModuloId INT = (SELECT id_modulo FROM dbo.Modulo WHERE nombre = N'Informativo');
-IF @ModuloId IS NOT NULL
-BEGIN
-    INSERT INTO dbo.Rol_Permiso(id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
-    SELECT r.id_rol, @ModuloId,
-           1,
-           CASE WHEN r.nombre IN (N'Administrador',N'Director') THEN 1 ELSE 0 END,
-           CASE WHEN r.nombre IN (N'Administrador',N'Director') THEN 1 ELSE 0 END,
-           CASE WHEN r.nombre IN (N'Administrador',N'Director') THEN 1 ELSE 0 END
-    FROM dbo.Rol r
-    WHERE r.nombre IN (N'Administrador',N'Director',N'Docente',N'Estudiante',N'Encargado')
-      AND NOT EXISTS (SELECT 1 FROM dbo.Rol_Permiso rp WHERE rp.id_rol = r.id_rol AND rp.id_modulo = @ModuloId);
-END;
-GO
-
--- Inventario
-IF NOT EXISTS (SELECT 1 FROM Modulo WHERE nombre = N'Inventario')
-    INSERT INTO Modulo (nombre, descripcion)
-    VALUES (N'Inventario', N'Tipos, artículos, entradas, salidas, existencias y reportes de la bodega institucional.');
-GO
-
-INSERT INTO Rol_Permiso (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
-SELECT r.id_rol, m.id_modulo, p.ver, p.crear, p.editar, p.eliminar
-FROM (VALUES
-        (N'Administrador',           1, 1, 1, 0),
-        (N'Personal administrativo', 1, 1, 1, 0),
-        (N'Director',                1, 0, 0, 0)
-     ) AS p(rol, ver, crear, editar, eliminar)
-JOIN Rol r ON r.nombre = p.rol
-JOIN Modulo m ON m.nombre = N'Inventario'
-WHERE NOT EXISTS (SELECT 1 FROM Rol_Permiso rp
-                  WHERE rp.id_rol = r.id_rol AND rp.id_modulo = m.id_modulo);
-GO
-
--- Pautas de actuación
-IF NOT EXISTS (SELECT 1 FROM Modulo WHERE nombre = N'Pautas')
-    INSERT INTO Modulo (nombre, descripcion)
-    VALUES (N'Pautas', N'Pautas de actuación del MEP: expedientes, formularios, documentos imprimibles y cierre.');
-GO
-
--- Estudiante y Encargado no reciben permisos: la información es confidencial.
-INSERT INTO Rol_Permiso (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
-SELECT r.id_rol, m.id_modulo, p.ver, p.crear, p.editar, p.eliminar
-FROM (VALUES
-        (N'Administrador',           1, 1, 1, 1),
-        (N'Director',                1, 1, 1, 0),
-        (N'Docente',                 1, 1, 1, 0),
-        (N'Personal administrativo', 1, 1, 1, 0)
-     ) AS p(rol, ver, crear, editar, eliminar)
-JOIN Rol r ON r.nombre = p.rol
-JOIN Modulo m ON m.nombre = N'Pautas'
-WHERE NOT EXISTS (SELECT 1 FROM Rol_Permiso rp
-                  WHERE rp.id_rol = r.id_rol AND rp.id_modulo = m.id_modulo);
-GO
+/* ############################################################
+   PARTE 3. DATOS DE PRUEBA (no usar en producción)
+   ############################################################ */
 
 /* ============================================================
    21. DATOS DE PRUEBA
-   Usuarios, estudiantes y un curso de prueba. Ejecutar al final; NO usar en producción.
-   ============================================================ */
-/* ============================================================
-   Usuarios de prueba:
-     admin@lnsd.local              /  Admin123!         (rol Administrador)
-     estudiante.prueba@lnsd.local  /  Estudiante123*    (rol Estudiante)
-     estudiante2.prueba@lnsd.local /  Estudiante123*
-     estudiante3.prueba@lnsd.local /  Estudiante123*
-     encargado.prueba@lnsd.local   /  Encargado123*     (rol Encargado) de estudiante.prueba
-     FMendez@lnsd.com              /  aaaaaaaa
-     docente.prueba@lnsd.local     /  Docente123*       (rol Docente)
-     director.prueba@lnsd.local    /  Director123*      (rol Director)
-   ============================================================ */
+   Un período activo, un grado con su sección, grupo y curso, un docente
+   con dos clases de Matemática y tres estudiantes matriculados en ese curso.
+   Sirve para probar matrícula, horarios, asistencia, calificaciones y becas.
 
-INSERT INTO Usuario
-(
-    id_rol,
-    nombre,
-    apellido,
-    correo,
-    password_hash,
-    estado
-)
-VALUES
-(
-    (SELECT id_rol FROM Rol WHERE nombre = N'Administrador'),
-    N'Admin',
-    N'Sistema',
-    N'admin@lnsd.local',
-    0x0100000001000186A000000010AABE60C9F6BC5529223DBB4951C347B70856A178469303277C4D854B9F0B2E79183FA7B4B3BD2A4C1CE30BE8D34122C5,
-    1
-),
-(
-    (SELECT id_rol FROM Rol WHERE nombre = N'Estudiante'),
-    N'Estudiante',
-    N'Prueba',
-    N'estudiante.prueba@lnsd.local',
-    0x0100000001000186A0000000108760C60D5E72121B52832E5B76E8C2D38B7594203BFD27E0345D59EB4C449C76A4166C59C2F2C683396299ABE595520A,
-    1
-),
-(
-    (SELECT id_rol FROM Rol WHERE nombre = N'Encargado'),
-    N'Encargado',
-    N'Prueba',
-    N'encargado.prueba@lnsd.local',
-    0x0100000001000186A000000010979CBF60A620784CF213010E9F5B14A1FEE56743FBC1CFEFFF35E2CCEA915B377F1FC3CBF9DABB4591A82D8BC0E60B2F,
-    1
-);
-GO
-
-INSERT INTO Estudiante
-(
-    id_usuario,
-    identificacion,
-    carnet,
-    fecha_ingreso,
-    fecha_nacimiento,
-    telefono,
-    direccion,
-    correo_emergencia,
-    id_grado,
-    estado_academico,
-    alergias,
-    observaciones_medicas,
-    adecuaciones_educativas,
-    estado
-)
-VALUES
-(
-    (SELECT id_usuario FROM Usuario WHERE correo = N'estudiante.prueba@lnsd.local'),
-    N'1-1111-1111',
-    N'PRUEBA-0001',
-    '2026-02-01',
-    '2012-05-10',
-    N'8888-0001',
-    N'San José, Costa Rica',
-    N'emergencia.prueba@lnsd.local',
-    (SELECT TOP 1 id_grado FROM Grado ORDER BY id_grado),
-    N'Regular',
-    N'Alergia al maní',
-    N'Usa lentes',
-    N'Tiempo adicional en exámenes',
-    1
-);
-GO
-
-INSERT INTO Encargado
-(
-    id_usuario,
-    telefono
-)
-VALUES
-(
-    (SELECT id_usuario FROM Usuario WHERE correo = N'encargado.prueba@lnsd.local'),
-    N'8888-0002'
-);
-GO
-
-INSERT INTO Encargado_Estudiante
-(
-    id_encargado,
-    id_estudiante,
-    parentesco,
-    es_principal
-)
-VALUES
-(
-    (SELECT en.id_encargado
-     FROM Encargado en
-     JOIN Usuario u ON u.id_usuario = en.id_usuario
-     WHERE u.correo = N'encargado.prueba@lnsd.local'),
-    (SELECT es.id_estudiante
-     FROM Estudiante es
-     JOIN Usuario u ON u.id_usuario = es.id_usuario
-     WHERE u.correo = N'estudiante.prueba@lnsd.local'),
-    N'Madre',
-    1
-);
-GO
-
-/* ============================================================
-   DATOS DE PRUEBA DE CALIFICACIONES (MCNF-01)
-   Van al final porque usan Horario, Curso, Matrícula, Docente y demás
-   tablas ya creadas.
+   Usuarios de prueba (correo / contraseña):
+     admin@lnsd.local              / Admin123!       Administrador
+     director.prueba@lnsd.local    / Director123*    Director
+     docente.prueba@lnsd.local     / Docente123*     Docente (imparte Matemática prueba)
+     estudiante.prueba@lnsd.local  / Estudiante123*  Estudiante (carné PRUEBA-0001)
+     estudiante2.prueba@lnsd.local / Estudiante123*  Estudiante (carné PRUEBA-0002)
+     estudiante3.prueba@lnsd.local / Estudiante123*  Estudiante (carné PRUEBA-0003)
+     encargado.prueba@lnsd.local   / Encargado123*   Encargado (madre de PRUEBA-0001)
    ============================================================ */
 
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
- 
--- Si algo falla, se deshace todo: nunca queda una transacción abierta
--- bloqueando Grado, Curso, Horario, etc. (la aplicación se quedaría esperando).
-BEGIN TRY
-BEGIN TRAN;
- 
-DECLARE @hashDocente  VARBINARY(256) = 0x0100000001000186A000000010959499D207F9274D7793E020A8A296BB801A347D0C0C62579F8985D6D0A37B1C850A7899216AED4D605AD9756F15D832;
-DECLARE @hashDirector VARBINARY(256) = 0x0100000001000186A0000000106AA91A711AE3510EB75F380235D6693AEEF1B09ADBE1A2985683D4A5D8CCA310F58F62D052604301ED990A6AFAD365CD;
-DECLARE @hashEstud    VARBINARY(256) = 0x0100000001000186A0000000108760C60D5E72121B52832E5B76E8C2D38B7594203BFD27E0345D59EB4C449C76A4166C59C2F2C683396299ABE595520A;
- 
-/* ---- Período lectivo: se usa el activo; si no hay, se crea uno ---- */
-DECLARE @idPeriodo INT = (SELECT TOP 1 id_periodo FROM Periodo_Lectivo WHERE activo = 1);
- 
-IF @idPeriodo IS NULL
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM Periodo_Lectivo WHERE nombre = N'Período 2026 prueba')
-        INSERT INTO Periodo_Lectivo (nombre, fecha_inicio, fecha_fin, activo)
-        VALUES (N'Período 2026 prueba', '2026-02-01', '2026-12-15', 0);
- 
-    UPDATE Periodo_Lectivo SET activo = 1 WHERE nombre = N'Período 2026 prueba';
-    SET @idPeriodo = (SELECT id_periodo FROM Periodo_Lectivo WHERE nombre = N'Período 2026 prueba');
-END
- 
-/* ---- Usuarios ---- */
-IF NOT EXISTS (SELECT 1 FROM Usuario WHERE correo = N'docente.prueba@lnsd.local')
-    INSERT INTO Usuario (id_rol, nombre, apellido, correo, password_hash, estado)
-    VALUES ((SELECT id_rol FROM Rol WHERE nombre = N'Docente'), N'Docente', N'Prueba',
-            N'docente.prueba@lnsd.local', @hashDocente, 1);
- 
-IF NOT EXISTS (SELECT 1 FROM Usuario WHERE correo = N'director.prueba@lnsd.local')
-    INSERT INTO Usuario (id_rol, nombre, apellido, correo, password_hash, estado)
-    VALUES ((SELECT id_rol FROM Rol WHERE nombre = N'Director'), N'Director', N'Prueba',
-            N'director.prueba@lnsd.local', @hashDirector, 1);
- 
-IF NOT EXISTS (SELECT 1 FROM Usuario WHERE correo = N'estudiante2.prueba@lnsd.local')
-    INSERT INTO Usuario (id_rol, nombre, apellido, correo, password_hash, estado)
-    VALUES ((SELECT id_rol FROM Rol WHERE nombre = N'Estudiante'), N'María', N'Rojas Prueba',
-            N'estudiante2.prueba@lnsd.local', @hashEstud, 1);
- 
-IF NOT EXISTS (SELECT 1 FROM Usuario WHERE correo = N'estudiante3.prueba@lnsd.local')
-    INSERT INTO Usuario (id_rol, nombre, apellido, correo, password_hash, estado)
-    VALUES ((SELECT id_rol FROM Rol WHERE nombre = N'Estudiante'), N'Luis', N'Vargas Prueba',
-            N'estudiante3.prueba@lnsd.local', @hashEstud, 1);
- 
-/* ---- Grado, sección, grupo y curso ---- */
-IF NOT EXISTS (SELECT 1 FROM Grado WHERE codigo = N'PRB-7')
-    INSERT INTO Grado (codigo, nombre, nivel, estado) VALUES (N'PRB-7', N'Sétimo prueba', N'Secundaria', 1);
- 
-DECLARE @idGrado INT = (SELECT id_grado FROM Grado WHERE codigo = N'PRB-7');
- 
-IF NOT EXISTS (SELECT 1 FROM Seccion WHERE id_grado = @idGrado AND nombre = N'A')
-    INSERT INTO Seccion (id_grado, nombre, capacidad_maxima, estado) VALUES (@idGrado, N'A', 30, 1);
- 
-DECLARE @idSeccion INT = (SELECT id_seccion FROM Seccion WHERE id_grado = @idGrado AND nombre = N'A');
- 
-IF NOT EXISTS (SELECT 1 FROM Grupo WHERE nombre = N'A' AND nivel = N'Secundaria' AND anio = 2026)
-    INSERT INTO Grupo (nombre, nivel, anio) VALUES (N'A', N'Secundaria', 2026);
- 
-DECLARE @idGrupo INT = (SELECT id_grupo FROM Grupo WHERE nombre = N'A' AND nivel = N'Secundaria' AND anio = 2026);
- 
-IF NOT EXISTS (SELECT 1 FROM Curso WHERE codigo = N'MAT-PRB')
-    INSERT INTO Curso (codigo, nombre, descripcion, id_area, estado)
-    VALUES (N'MAT-PRB', N'Matemática prueba', N'Curso de prueba para el módulo de calificaciones',
-            (SELECT id_area FROM Area_Academica WHERE nombre = N'Matemáticas'), 1);
- 
-DECLARE @idCurso INT = (SELECT id_curso FROM Curso WHERE codigo = N'MAT-PRB');
- 
-IF NOT EXISTS (SELECT 1 FROM Curso_Grado WHERE id_curso = @idCurso AND id_grado = @idGrado)
-    INSERT INTO Curso_Grado (id_curso, id_grado) VALUES (@idCurso, @idGrado);
- 
-/* ---- Docente, asignación del curso y horario ---- */
-IF NOT EXISTS (SELECT 1 FROM Docente WHERE correo = N'docente.prueba@lnsd.local')
-    INSERT INTO Docente (id_usuario, nombre, apellidos, identificacion, correo, telefono, estado, especialidad, id_area)
-    VALUES ((SELECT id_usuario FROM Usuario WHERE correo = N'docente.prueba@lnsd.local'),
-            N'Docente', N'Prueba', N'2-2222-2222', N'docente.prueba@lnsd.local', N'8888-0003', 1,
-            N'Matemática', (SELECT id_area FROM Area_Academica WHERE nombre = N'Matemáticas'));
- 
-DECLARE @idDocente INT = (SELECT id_docente FROM Docente WHERE correo = N'docente.prueba@lnsd.local');
- 
-IF NOT EXISTS (SELECT 1 FROM Docente_Curso WHERE id_docente = @idDocente AND id_curso = @idCurso AND id_periodo = @idPeriodo)
-    INSERT INTO Docente_Curso (id_docente, id_curso, id_periodo) VALUES (@idDocente, @idCurso, @idPeriodo);
- 
-IF NOT EXISTS (SELECT 1 FROM Horario WHERE id_docente = @idDocente AND id_periodo = @idPeriodo AND dia = N'Lunes' AND hora_inicio = '07:00')
-    INSERT INTO Horario (id_docente, id_curso, dia, hora_inicio, hora_fin, id_periodo, id_seccion, id_grupo, aula, estado)
-    VALUES (@idDocente, @idCurso, N'Lunes', '07:00', '08:20', @idPeriodo, @idSeccion, @idGrupo, N'Aula 1', 1);
- 
-IF NOT EXISTS (SELECT 1 FROM Horario WHERE id_docente = @idDocente AND id_periodo = @idPeriodo AND dia = N'Miércoles' AND hora_inicio = '07:00')
-    INSERT INTO Horario (id_docente, id_curso, dia, hora_inicio, hora_fin, id_periodo, id_seccion, id_grupo, aula, estado)
-    VALUES (@idDocente, @idCurso, N'Miércoles', '07:00', '08:20', @idPeriodo, @idSeccion, @idGrupo, N'Aula 1', 1);
- 
-/* ---- Estudiantes ---- */
-IF NOT EXISTS (SELECT 1 FROM Estudiante WHERE carnet = N'PRUEBA-0002')
-    INSERT INTO Estudiante (id_usuario, identificacion, carnet, fecha_ingreso, fecha_nacimiento, id_grado, estado_academico, estado)
-    VALUES ((SELECT id_usuario FROM Usuario WHERE correo = N'estudiante2.prueba@lnsd.local'),
-            N'1-2222-2222', N'PRUEBA-0002', '2026-02-01', '2012-03-15', @idGrado, N'Regular', 1);
- 
-IF NOT EXISTS (SELECT 1 FROM Estudiante WHERE carnet = N'PRUEBA-0003')
-    INSERT INTO Estudiante (id_usuario, identificacion, carnet, fecha_ingreso, fecha_nacimiento, id_grado, estado_academico, estado)
-    VALUES ((SELECT id_usuario FROM Usuario WHERE correo = N'estudiante3.prueba@lnsd.local'),
-            N'1-3333-3333', N'PRUEBA-0003', '2026-02-01', '2012-08-20', @idGrado, N'Regular', 1);
- 
-UPDATE Estudiante SET id_grado = @idGrado WHERE carnet = N'PRUEBA-0001' AND id_grado IS NULL;
- 
-/* ---- Matrículas activas en el curso ---- */
+/* ---- 21.1 Período lectivo activo ---- */
+INSERT INTO Periodo_Lectivo (nombre, fecha_inicio, fecha_fin, activo)
+VALUES (N'Período 2026 prueba', '2026-02-01', '2026-12-15', 1);
+GO
+
+/* ---- 21.2 Estructura académica: grado, sección, grupo y curso ----
+   El nivel del grado y del grupo debe coincidir (Sétimo, Octavo, ...): así los relaciona la aplicación. */
+INSERT INTO Grado (codigo, nombre, nivel, estado)
+VALUES (N'PRB-7', N'Sétimo prueba', N'Sétimo', 1);
+
+INSERT INTO Seccion (id_grado, nombre, capacidad_maxima, estado)
+VALUES ((SELECT id_grado FROM Grado WHERE codigo = N'PRB-7'), N'A', 30, 1);
+
+INSERT INTO Grupo (nombre, nivel, anio)
+VALUES (N'A', N'Sétimo', 2026);
+
+INSERT INTO Curso (codigo, nombre, descripcion, id_area, estado)
+VALUES (N'MAT-PRB', N'Matemática prueba', N'Curso de prueba para matrícula, asistencia y calificaciones.',
+        (SELECT id_area FROM Area_Academica WHERE nombre = N'Matemáticas'), 1);
+
+INSERT INTO Curso_Grado (id_curso, id_grado)
+VALUES ((SELECT id_curso FROM Curso WHERE codigo = N'MAT-PRB'),
+        (SELECT id_grado FROM Grado WHERE codigo = N'PRB-7'));
+GO
+
+/* ---- 21.3 Usuarios (contraseñas con hash PBKDF2, como las guarda la aplicación) ---- */
+INSERT INTO Usuario (id_rol, nombre, apellido, correo, password_hash, estado)
+SELECT r.id_rol, u.nombre, u.apellido, u.correo, u.password_hash, 1
+FROM
+(
+    VALUES
+        (N'Administrador', N'Admin',      N'Sistema',       N'admin@lnsd.local',
+         0x0100000001000186A000000010AABE60C9F6BC5529223DBB4951C347B70856A178469303277C4D854B9F0B2E79183FA7B4B3BD2A4C1CE30BE8D34122C5),
+        (N'Director',      N'Director',   N'Prueba',        N'director.prueba@lnsd.local',
+         0x0100000001000186A0000000106AA91A711AE3510EB75F380235D6693AEEF1B09ADBE1A2985683D4A5D8CCA310F58F62D052604301ED990A6AFAD365CD),
+        (N'Docente',       N'Docente',    N'Prueba',        N'docente.prueba@lnsd.local',
+         0x0100000001000186A000000010959499D207F9274D7793E020A8A296BB801A347D0C0C62579F8985D6D0A37B1C850A7899216AED4D605AD9756F15D832),
+        (N'Estudiante',    N'Estudiante', N'Prueba',        N'estudiante.prueba@lnsd.local',
+         0x0100000001000186A0000000108760C60D5E72121B52832E5B76E8C2D38B7594203BFD27E0345D59EB4C449C76A4166C59C2F2C683396299ABE595520A),
+        (N'Estudiante',    N'María',      N'Rojas Prueba',  N'estudiante2.prueba@lnsd.local',
+         0x0100000001000186A0000000108760C60D5E72121B52832E5B76E8C2D38B7594203BFD27E0345D59EB4C449C76A4166C59C2F2C683396299ABE595520A),
+        (N'Estudiante',    N'Luis',       N'Vargas Prueba', N'estudiante3.prueba@lnsd.local',
+         0x0100000001000186A0000000108760C60D5E72121B52832E5B76E8C2D38B7594203BFD27E0345D59EB4C449C76A4166C59C2F2C683396299ABE595520A),
+        (N'Encargado',     N'Encargado',  N'Prueba',        N'encargado.prueba@lnsd.local',
+         0x0100000001000186A000000010979CBF60A620784CF213010E9F5B14A1FEE56743FBC1CFEFFF35E2CCEA915B377F1FC3CBF9DABB4591A82D8BC0E60B2F)
+) AS u (rol, nombre, apellido, correo, password_hash)
+JOIN Rol r ON r.nombre = u.rol;
+GO
+
+/* ---- 21.4 Expedientes: docente, estudiantes y encargado ---- */
+INSERT INTO Docente (id_usuario, nombre, apellidos, identificacion, correo, telefono, estado, especialidad, id_area)
+VALUES ((SELECT id_usuario FROM Usuario WHERE correo = N'docente.prueba@lnsd.local'),
+        N'Docente', N'Prueba', N'2-2222-2222', N'docente.prueba@lnsd.local', N'8888-0003', 1,
+        N'Matemática', (SELECT id_area FROM Area_Academica WHERE nombre = N'Matemáticas'));
+
+INSERT INTO Estudiante (id_usuario, identificacion, carnet, fecha_ingreso, fecha_nacimiento, telefono, direccion,
+                        correo_emergencia, id_grado, estado_academico, alergias, observaciones_medicas,
+                        adecuaciones_educativas, estado)
+SELECT u.id_usuario, e.identificacion, e.carnet, '2026-02-01', e.fecha_nacimiento, e.telefono, e.direccion,
+       e.correo_emergencia, (SELECT id_grado FROM Grado WHERE codigo = N'PRB-7'), N'Regular', e.alergias,
+       e.observaciones_medicas, e.adecuaciones, 1
+FROM
+(
+    VALUES
+        (N'estudiante.prueba@lnsd.local',  N'1-1111-1111', N'PRUEBA-0001', '2012-05-10', N'8888-0001',
+         N'San José, Costa Rica', N'emergencia.prueba@lnsd.local', N'Alergia al maní', N'Usa lentes',
+         N'Tiempo adicional en exámenes'),
+        (N'estudiante2.prueba@lnsd.local', N'1-2222-2222', N'PRUEBA-0002', '2012-03-15', NULL, NULL, NULL, NULL, NULL, NULL),
+        (N'estudiante3.prueba@lnsd.local', N'1-3333-3333', N'PRUEBA-0003', '2012-08-20', NULL, NULL, NULL, NULL, NULL, NULL)
+) AS e (correo, identificacion, carnet, fecha_nacimiento, telefono, direccion, correo_emergencia,
+        alergias, observaciones_medicas, adecuaciones)
+JOIN Usuario u ON u.correo = e.correo;
+
+INSERT INTO Encargado (id_usuario, telefono)
+VALUES ((SELECT id_usuario FROM Usuario WHERE correo = N'encargado.prueba@lnsd.local'), N'8888-0002');
+
+INSERT INTO Encargado_Estudiante (id_encargado, id_estudiante, parentesco, es_principal)
+VALUES ((SELECT id_encargado FROM Encargado
+         WHERE id_usuario = (SELECT id_usuario FROM Usuario WHERE correo = N'encargado.prueba@lnsd.local')),
+        (SELECT id_estudiante FROM Estudiante WHERE carnet = N'PRUEBA-0001'),
+        N'Madre', 1);
+GO
+
+/* ---- 21.5 Curso asignado al docente y su horario (lunes y miércoles, 7:00 a 8:20) ---- */
+INSERT INTO Docente_Curso (id_docente, id_curso, id_periodo)
+VALUES ((SELECT id_docente FROM Docente WHERE correo = N'docente.prueba@lnsd.local'),
+        (SELECT id_curso FROM Curso WHERE codigo = N'MAT-PRB'),
+        (SELECT id_periodo FROM Periodo_Lectivo WHERE activo = 1));
+
+INSERT INTO Horario (id_periodo, id_docente, id_curso, id_seccion, id_grupo, dia, hora_inicio, hora_fin, aula, estado)
+SELECT p.id_periodo, d.id_docente, c.id_curso, s.id_seccion, g.id_grupo, h.dia, h.hora_inicio, h.hora_fin, N'Aula 1', 1
+FROM
+(
+    VALUES
+        (N'Lunes',     '07:00', '08:20'),
+        (N'Miércoles', '07:00', '08:20')
+) AS h (dia, hora_inicio, hora_fin)
+CROSS JOIN Periodo_Lectivo p
+CROSS JOIN Docente d
+CROSS JOIN Curso c
+CROSS JOIN Grado gr
+JOIN Seccion s ON s.id_grado = gr.id_grado AND s.nombre = N'A'
+JOIN Grupo g ON g.nombre = N'A' AND g.nivel = gr.nivel AND g.anio = 2026
+WHERE p.activo = 1
+  AND d.correo = N'docente.prueba@lnsd.local'
+  AND c.codigo = N'MAT-PRB'
+  AND gr.codigo = N'PRB-7';
+GO
+
+/* ---- 21.6 Matrículas activas de los tres estudiantes, con el curso de prueba ---- */
 INSERT INTO Matricula (id_estudiante, id_periodo, id_grupo, id_seccion, estado)
-SELECT e.id_estudiante, @idPeriodo, @idGrupo, @idSeccion, N'Activa'
+SELECT e.id_estudiante, p.id_periodo, g.id_grupo, s.id_seccion, N'Activa'
 FROM Estudiante e
-WHERE e.carnet IN (N'PRUEBA-0001', N'PRUEBA-0002', N'PRUEBA-0003')
-  AND NOT EXISTS (SELECT 1 FROM Matricula m
-                  WHERE m.id_estudiante = e.id_estudiante
-                    AND m.id_periodo = @idPeriodo
-                    AND m.estado <> N'Anulada');
- 
-INSERT INTO Matricula_Curso (id_matricula, id_curso)
-SELECT m.id_matricula, @idCurso
-FROM Matricula m
-JOIN Estudiante e ON e.id_estudiante = m.id_estudiante
-WHERE e.carnet IN (N'PRUEBA-0001', N'PRUEBA-0002', N'PRUEBA-0003')
-  AND m.id_periodo = @idPeriodo
-  AND m.estado = N'Activa'
-  AND NOT EXISTS (SELECT 1 FROM Matricula_Curso mc
-                  WHERE mc.id_matricula = m.id_matricula AND mc.id_curso = @idCurso);
- 
-COMMIT;
-END TRY
-BEGIN CATCH
-    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-    THROW;
-END CATCH;
+JOIN Grado gr ON gr.id_grado = e.id_grado
+JOIN Seccion s ON s.id_grado = gr.id_grado AND s.nombre = N'A'
+JOIN Grupo g ON g.nombre = N'A' AND g.nivel = gr.nivel AND g.anio = 2026
+CROSS JOIN Periodo_Lectivo p
+WHERE p.activo = 1
+  AND e.carnet IN (N'PRUEBA-0001', N'PRUEBA-0002', N'PRUEBA-0003');
 
-/* ---- Verificación: debe devolver 3 estudiantes en el curso de prueba ---- */
-SELECT e.carnet, u.apellido, u.nombre, m.estado AS estado_matricula, s.nombre AS seccion, g.nombre AS grupo
+INSERT INTO Matricula_Curso (id_matricula, id_curso)
+SELECT m.id_matricula, c.id_curso
+FROM Matricula m
+CROSS JOIN Curso c
+WHERE c.codigo = N'MAT-PRB';
+GO
+
+/* ---- Verificación: tres estudiantes matriculados en Matemática prueba ---- */
+SELECT e.carnet, u.apellido, u.nombre, m.estado AS estado_matricula,
+       gr.nombre AS grado, s.nombre AS seccion, g.nombre AS grupo, c.nombre AS curso
 FROM Matricula m
 JOIN Matricula_Curso mc ON mc.id_matricula = m.id_matricula
-JOIN Curso c ON c.id_curso = mc.id_curso AND c.codigo = N'MAT-PRB'
+JOIN Curso c ON c.id_curso = mc.id_curso
 JOIN Estudiante e ON e.id_estudiante = m.id_estudiante
 JOIN Usuario u ON u.id_usuario = e.id_usuario
 JOIN Seccion s ON s.id_seccion = m.id_seccion
+JOIN Grado gr ON gr.id_grado = s.id_grado
 JOIN Grupo g ON g.id_grupo = m.id_grupo
-ORDER BY u.apellido;
-GO
-
--- Red de seguridad: si la ejecución se interrumpió a medias, cerrar la transacción pendiente
-IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+ORDER BY e.carnet;
 GO
