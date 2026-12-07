@@ -1,6 +1,6 @@
 // -------------------------------------------------------------
-// Utilidades globales del sitio (se cargan en _Scripts antes que los scripts de cada página).
-// - ajaxSetup: agrega el token antiforgery a toda petición jQuery que no sea GET.
+// Utilidades globales del sitio
+// - ajaxSetup: + token antiforgery a toda petición jQuery que no sea GET.
 // - escapeHtml / mostrarMensaje / confirmar: helpers compartidos por todas las pantallas.
 // -------------------------------------------------------------
 
@@ -49,9 +49,6 @@ function formatoMonto(monto) {
     return formatoColones.format(Number(monto) || 0);
 }
 
-// -------------------------------------------------------------
-// Feedback visual unificado
-// -------------------------------------------------------------
 
 /**
  * Notificación tipo "toast" en la esquina superior derecha.
@@ -141,10 +138,8 @@ function confirmar(mensaje, textoBoton = 'Confirmar', tipoBoton = 'danger') {
     });
 }
 
-// ============================================================
-// Fechas UTC renderizadas en servidor
-// El navegador convierte la fecha UTC a la hora local del usuario.
-// ============================================================
+// Fechas UTC renderizadas en servidor, navegador convierte fecha UTC a la hora local del usuario.
+
 $(function ()
 {
     $("[data-fecha-utc]").each(function ()
@@ -163,3 +158,19 @@ $(function ()
         $(this).text(fecha.toLocaleString('es-CR', opciones));
     });
 });
+
+// Menú lateral
+
+(function () {
+    const CLAVE = 'lnsd.menu.abiertas';
+
+    function guardar() {
+        const abiertas = Array.from(document.querySelectorAll('[data-menu-grupo].show')).map(el => el.id);
+        try { localStorage.setItem(CLAVE, JSON.stringify(abiertas)); } catch (e) { /* almacenamiento bloqueado: no se recuerda */ }
+    }
+
+    document.querySelectorAll('[data-menu-grupo]').forEach(function (panel) {
+        panel.addEventListener('shown.bs.collapse', guardar);
+        panel.addEventListener('hidden.bs.collapse', guardar);
+    });
+})();

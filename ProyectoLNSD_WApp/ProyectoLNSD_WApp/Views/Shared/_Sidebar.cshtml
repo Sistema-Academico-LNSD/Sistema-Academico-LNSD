@@ -1,8 +1,5 @@
 @using ProyectoLNSD_WApp.Navegacion
-@*
-    Side Bar estándar. Filtrados por los permisos del usuario. Flex: pantallas grandes queda fijo, pantallas pequeñas se abre como panel deslizable 
-    con el botón de la barra superior.
-*@
+
 @{
     string controladorActual = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     string accionActual = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
@@ -10,6 +7,25 @@
     bool EsActivo(MenuItem item) =>
         string.Equals(item.Controlador, controladorActual, StringComparison.OrdinalIgnoreCase) &&
         (!item.CoincidirAccion || string.Equals(item.Accion, accionActual, StringComparison.OrdinalIgnoreCase));
+
+
+    async Task Enlaces(MenuGrupo grupo)
+    {
+        <ul class="list-unstyled mb-0">
+            @foreach (var item in grupo.Items)
+            {
+                bool activo = EsActivo(item);
+                <li>
+                    <a class="sidebar-link @(activo ? "active" : null)"
+                       aria-current="@(activo ? "page" : null)"
+                       asp-controller="@item.Controlador" asp-action="@item.Accion">
+                        <i class="bi @item.Icono" aria-hidden="true"></i>
+                        <span>@item.Texto</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
 }
 
 <aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar" aria-label="Menú principal">
@@ -32,28 +48,48 @@
         <nav class="sidebar-nav">
             @foreach (var grupo in MenuNavegacion.Para(User))
             {
-                <div class="sidebar-section">
-                    @if (!string.IsNullOrEmpty(grupo.Titulo))
-                    {
-                        <div class="sidebar-heading">@grupo.Titulo</div>
-                    }
-                    <ul class="list-unstyled mb-0">
-                        @foreach (var item in grupo.Items)
-                        {
-                            bool activo = EsActivo(item);
-                            <li>
-                                <a class="sidebar-link @(activo ? "active" : null)"
-                                   aria-current="@(activo ? "page" : null)"
-                                   asp-controller="@item.Controlador" asp-action="@item.Accion">
-                                    <i class="bi @item.Icono" aria-hidden="true"></i>
-                                    <span>@item.Texto</span>
-                                </a>
-                            </li>
+                if (string.IsNullOrEmpty(grupo.Titulo))
+                {
+                    <div class="sidebar-section">
+                        @{
+                            await Enlaces(grupo);
                         }
-                    </ul>
+                    </div>
+                    continue;
+                }
+
+                bool abierta = grupo.Items.Any(EsActivo);
+
+                <div class="sidebar-section">
+                    <button type="button" class="sidebar-heading sidebar-toggle @(abierta ? null : "collapsed")"
+                            data-bs-toggle="collapse" data-bs-target="#@grupo.Id"
+                            aria-expanded="@(abierta ? "true" : "false")" aria-controls="@grupo.Id">
+                        <span>@grupo.Titulo</span>
+                        <i class="bi bi-chevron-down sidebar-chevron" aria-hidden="true"></i>
+                    </button>
+                    <div class="collapse @(abierta ? "show" : null)" id="@grupo.Id" data-menu-grupo>
+                        @{
+                            await Enlaces(grupo);
+                        }
+                    </div>
                 </div>
             }
         </nav>
+
+        <script>
+                    (function () {
+                        var abiertas;
+                        try { abiertas = JSON.parse(localStorage.getItem('lnsd.menu.abiertas') || '[]'); } catch (e) { return; }
+                        abiertas.forEach(function (id) {
+                            var panel = document.getElementById(id);
+                            var boton = document.querySelector('[aria-controls="' + id + '"]');
+                            if (!panel || !boton) return;
+                            panel.classList.add('show');
+                            boton.classList.remove('collapsed');
+                            boton.setAttribute('aria-expanded', 'true');
+                        });
+                    })();
+        </script>
 
     </div>
 </aside>

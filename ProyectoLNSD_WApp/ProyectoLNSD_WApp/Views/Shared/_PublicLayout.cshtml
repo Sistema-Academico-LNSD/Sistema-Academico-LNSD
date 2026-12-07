@@ -23,7 +23,8 @@
                     <small>Liceo Nuevo de Santo Domingo</small>
                 </span>
             </a>
-            <a class="btn btn-accent btn-sm" asp-controller="Auth" asp-action="Login">
+            <a class="btn btn-accent btn-sm" asp-controller="Auth" asp-action="Login"
+               data-bs-toggle="modal" data-bs-target="#modalLogin">
                 <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Iniciar sesión
             </a>
         </div>
@@ -56,7 +57,26 @@
         </div>
     </footer>
 
+    <div class="modal fade modal-login" id="modalLogin" tabindex="-1" aria-labelledby="modalLoginTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="auth-card-header">
+                    <img src="~/img/logo-lnsd.jpeg" alt="" width="56" height="56" />
+                    <div class="flex-grow-1">
+                        <div class="auth-brand">Sistema Académico LNSD</div>
+                        <div class="auth-subtitle" id="modalLoginTitulo">Iniciar sesión</div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white align-self-start" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <partial name="/Views/Auth/_FormLogin.cshtml" model="new ProyectoLNSD_WApp.BLL.DTO.UsuarioActions.LoginDTO()" />
+                </div>
+            </div>
+        </div>
+    </div>
+
     <partial name="_Scripts" />
+    <script src="~/js/auth.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -1,14 +1,10 @@
+using System.Globalization;
 using System.Security.Claims;
+using System.Text;
 using ProyectoLNSD_WApp.Authorization;
 
 namespace ProyectoLNSD_WApp.Navegacion
 {
-    /// <summary>
-    /// Un enlace del menú lateral.
-    /// "Visible" usa la MISMA regla que protege la acción en su controlador,
-    /// así nadie ve un enlace que lo lleve a "Acceso denegado".
-    /// "CoincidirAccion" se usa cuando varias opciones comparten controlador (ej. Boletería).
-    /// </summary>
     public sealed record MenuItem(
         string Texto,
         string Icono,
@@ -17,12 +13,33 @@ namespace ProyectoLNSD_WApp.Navegacion
         Func<ClaimsPrincipal, bool> Visible,
         bool CoincidirAccion = false);
 
-    public sealed record MenuGrupo(string Titulo, IReadOnlyList<MenuItem> Items);
-
     /// <summary>
-    /// Única fuente del menú de la aplicación. Para agregar un módulo nuevo
-    /// basta con agregar una línea aquí: el layout no se toca.
+    /// Una sección del menú. Si tiene título se puede plegar y desplegar;
+    /// sin título (como "Inicio") se muestra siempre abierta.
     /// </summary>
+    public sealed record MenuGrupo(string Titulo, IReadOnlyList<MenuItem> Items)
+    {
+        public string Id => "menu-" + Slug(Titulo);
+
+        private static string Slug(string texto)
+        {
+            var sb = new StringBuilder();
+
+            foreach (char c in texto.Normalize(NormalizationForm.FormD).ToLowerInvariant())
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+                    continue;
+
+                if (char.IsAsciiLetterOrDigit(c))
+                    sb.Append(c);
+                else if (sb.Length > 0 && sb[^1] != '-')
+                    sb.Append('-');
+            }
+
+            return sb.ToString().TrimEnd('-');
+        }
+    }
+
     public static class MenuNavegacion
     {
         private static readonly IReadOnlyList<MenuGrupo> Grupos =
@@ -38,8 +55,6 @@ namespace ProyectoLNSD_WApp.Navegacion
                     u => u.IsInRole(RolesSistema.Encargado), CoincidirAccion: true),
                 new("Mi perfil docente", "bi-person-video3", "MiPerfil", "Index",
                     u => u.IsInRole(RolesSistema.Docente), CoincidirAccion: true),
-                new("Mi tiquete", "bi-ticket-perforated", "Boleteria", "Index",
-                    _ => true, CoincidirAccion: true),
                 new("Información institucional", "bi-megaphone", "Informativo", "Index",
                     _ => true, CoincidirAccion: true),
                 new("Mis notificaciones", "bi-bell", "Notificacion", "Index", _ => true, CoincidirAccion: true),
@@ -54,7 +69,6 @@ namespace ProyectoLNSD_WApp.Navegacion
                 new("Horario de mis estudiantes", "bi-calendar-week", "Horario", "PorMatricula",
                     u => u.IsInRole(RolesSistema.Encargado) && !u.IsInRole(RolesSistema.Estudiante)
                          && u.TienePermiso("Horarios", "Ver"), CoincidirAccion: true),
-                // Calificaciones (MCNF-01)
                 new("Registrar notas", "bi-journal-check", "Calificacion", "Index",
                     u => u.IsInRole(RolesSistema.Docente) && u.TienePermiso("Calificaciones", "Crear"), CoincidirAccion: true),
                 new("Mis calificaciones", "bi-card-checklist", "Calificacion", "MisCalificaciones",
@@ -62,14 +76,12 @@ namespace ProyectoLNSD_WApp.Navegacion
                 new("Calificaciones de mis estudiantes", "bi-card-checklist", "Calificacion", "CalificacionesEstudiantes",
                     u => u.IsInRole(RolesSistema.Encargado) && !u.IsInRole(RolesSistema.Estudiante)
                          && u.TienePermiso("Calificaciones", "Ver"), CoincidirAccion: true),
-                // Asistencia (MCAF-01)
                 new("Pasar asistencia", "bi-check2-square", "Asistencia", "Registrar",
                     u => u.IsInRole(RolesSistema.Docente) && u.TienePermiso("Asistencia", "Crear"), CoincidirAccion: true),
                 new("Mi asistencia", "bi-clipboard2-check", "Asistencia", "MiAsistencia",
                     u => u.IsInRole(RolesSistema.Estudiante), CoincidirAccion: true),
                 new("Asistencia de mis estudiantes", "bi-clipboard2-check", "Asistencia", "MiAsistencia",
                     u => u.IsInRole(RolesSistema.Encargado) && !u.IsInRole(RolesSistema.Estudiante), CoincidirAccion: true),
-                // Becas (MBEF-01-07)
                 new("Mi beca", "bi-cash-coin", "Beca", "MiBeca",
                     u => u.IsInRole(RolesSistema.Estudiante), CoincidirAccion: true),
                 new("Becas de mis estudiantes", "bi-cash-coin", "Beca", "MiBeca",
@@ -113,6 +125,8 @@ namespace ProyectoLNSD_WApp.Navegacion
             ]),
 
             new("Comedor", [
+                new("Mi tiquete", "bi-ticket-perforated", "Boleteria", "Index",
+                    _ => true, CoincidirAccion: true),
                 new("Validar tiquetes", "bi-qr-code-scan", "Boleteria", "Validar",
                     u => u.TienePermiso("Boleteria", "Editar"), CoincidirAccion: true),
                 new("Control de tiquetes", "bi-clipboard-data", "Boleteria", "Consulta",
@@ -142,7 +156,6 @@ namespace ProyectoLNSD_WApp.Navegacion
                     u => u.TienePermiso("Usuarios", "Ver")),
                 new("Roles", "bi-person-badge", "Rol", "Index",
                     u => u.TienePermiso("Roles", "Ver")),
-                // Permisos y Auditoría se protegen por rol en su controlador ([Authorize(Roles = "Administrador")]).
                 new("Permisos", "bi-shield-lock", "Permiso", "Index",
                     u => u.IsInRole(RolesSistema.Administrador)),
                 new("Auditoría", "bi-journal-text", "Auditoria", "Index",
@@ -154,7 +167,6 @@ namespace ProyectoLNSD_WApp.Navegacion
             ])
         ];
 
-        /// <summary>Devuelve solo los grupos y opciones que el usuario puede ver. Los grupos vacíos no se muestran.</summary>
         public static IEnumerable<MenuGrupo> Para(ClaimsPrincipal usuario) =>
             Grupos
                 .Select(g => g with { Items = g.Items.Where(i => i.Visible(usuario)).ToList() })

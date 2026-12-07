@@ -1,7 +1,22 @@
-// Pantallas de autenticación (_AuthLayout): login, recuperar y restablecer contraseña.
-// El cierre de sesión es un formulario POST normal en _Layout; no necesita JavaScript.
+// Autenticación: login, recuperar y restablecer contraseña.
 $(document).ready(function ()
 {
+    if ($("#modalLogin").length === 0)
+    {
+        $("#Correo").trigger("focus");
+    }
+
+    $("#modalLogin")
+        .on("shown.bs.modal", function ()
+        {
+            $("#Correo").trigger("focus");
+        })
+        .on("hidden.bs.modal", function ()
+        {
+            $("#formLogin")[0].reset();
+            $("#alertLogin").addClass("d-none").text("");
+        });
+
     $("#formLogin").on("submit", function (e)
     {
         e.preventDefault();
