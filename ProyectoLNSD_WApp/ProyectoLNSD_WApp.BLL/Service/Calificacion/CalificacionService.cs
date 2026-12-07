@@ -3,6 +3,7 @@ using ProyectoLNSD_WApp.DAL.Repositories.Calificacion;
 using ProyectoLNSD_WApp.DAL.Repositories.Docente;
 using ProyectoLNSD_WApp.DAL.Repositories.PeriodoLectivo;
 using Ent = ProyectoLNSD_WApp.DAL.Entities;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Calificacion
 {
@@ -345,7 +346,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Calificacion
                     Porcentaje = porcentaje,
                     Fecha = dto.Fecha?.Date,
                     Estado = true,
-                    FechaCreacion = DateTime.Now
+                    FechaCreacion = HoraLocal.Ahora
                 });
 
                 return RespuestaDTO<ActividadDTO>.Exito(
@@ -417,7 +418,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Calificacion
 
                 decimal puntos = Math.Round(dto.PuntosObtenidos, 2, MidpointRounding.AwayFromZero);
                 string? observacion = string.IsNullOrWhiteSpace(dto.Observacion) ? null : dto.Observacion.Trim();
-                DateTime ahora = DateTime.Now;
+                DateTime ahora = HoraLocal.Ahora;
 
                 var nota = new Ent.Nota
                 {
@@ -554,7 +555,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Calificacion
                     tipo = "Correccion";
                 }
 
-                DateTime ahora = DateTime.Now;
+                DateTime ahora = HoraLocal.Ahora;
                 decimal anterior = nota.PuntosObtenidos;
 
                 nota.PuntosObtenidos = puntos;
@@ -800,7 +801,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Calificacion
                     IdUsuarioAutoriza = idUsuario,
                     Motivo = motivo,
                     Usada = false,
-                    FechaAutorizacion = DateTime.Now
+                    FechaAutorizacion = HoraLocal.Ahora
                 });
 
                 if (!creada)

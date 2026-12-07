@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ProyectoLNSD_WApp.BLL.Service.Notificaciones;
 using ProyectoLNSD_WApp.DAL.Data;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.Services;
 
@@ -31,7 +32,7 @@ public sealed class NotificacionProgramadaHostedService(
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var notificaciones = scope.ServiceProvider.GetRequiredService<INotificacionService>();
             var vencidos = await db.InformativoRegistros
-                .Where(x => !x.Eliminado && x.Estado == "Programado" && x.FechaPublicacion <= DateTime.Now)
+                .Where(x => !x.Eliminado && x.Estado == "Programado" && x.FechaPublicacion <= HoraLocal.Ahora)
                 .ToListAsync(cancellationToken);
 
             if (vencidos.Count == 0) return;

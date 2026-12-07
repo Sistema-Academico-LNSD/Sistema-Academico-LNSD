@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using ProyectoLNSD_WApp.Authorization;
 using ProyectoLNSD_WApp.BLL.DTO;
 using ProyectoLNSD_WApp.BLL.Service.Recurso;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.Controllers
 {
@@ -227,7 +228,7 @@ namespace ProyectoLNSD_WApp.Controllers
             return File(
                 respuesta.Dato,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"Recursos_Academicos_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+                $"Recursos_Academicos_{HoraLocal.Ahora:yyyyMMdd_HHmm}.xlsx");
         }
 
 

@@ -2,6 +2,7 @@
 using ProyectoLNSD_WApp.DAL.Entities;
 using ProyectoLNSD_WApp.DAL.Repositories.Inventario;
 using InventarioEntity = ProyectoLNSD_WApp.DAL.Entities.Inventario;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Inventario
 {
@@ -224,7 +225,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Inventario
                         Descripcion = InventarioReglas.Limpiar(dto.Descripcion),
                         Cantidad = dto.CantidadInicial,
                         UnidadMedida = unidad,
-                        FechaRegistro = DateTime.Now,
+                        FechaRegistro = HoraLocal.Ahora,
                         FechaVencimiento = dto.FechaVencimiento,
                         CantidadMinima = dto.CantidadMinima,
                         Activo = true
@@ -353,7 +354,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Inventario
                     IdInventario = articulo.IdInventario,
                     Tipo = tipo,
                     Cantidad = dto.Cantidad,
-                    Fecha = DateTime.Now,
+                    Fecha = HoraLocal.Ahora,
                     Motivo = motivo,
                     NombreResponsable = nombre,
                     CedulaResponsable = cedula,
@@ -480,7 +481,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Inventario
                 var reporte = new ReporteExistenciasDTO
                 {
                     Categoria = nombreCategoria,
-                    GeneradoEl = DateTime.Now,
+                    GeneradoEl = HoraLocal.Ahora,
                     TotalArticulos = articulos.Count,
                     BajoMinimo = articulos.Count(a => a.Activo && a.BajoMinimo),
                     Vencidos = articulos.Count(a => a.Vencido),

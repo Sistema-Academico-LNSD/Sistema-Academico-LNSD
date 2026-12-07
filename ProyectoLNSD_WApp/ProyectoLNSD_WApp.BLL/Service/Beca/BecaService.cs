@@ -8,6 +8,7 @@ using BecaEntity = ProyectoLNSD_WApp.DAL.Entities.Beca;
 using EstudianteEntity = ProyectoLNSD_WApp.DAL.Entities.Estudiante;
 using PeriodoEntity = ProyectoLNSD_WApp.DAL.Entities.PeriodoLectivo;
 using UsuarioEntity = ProyectoLNSD_WApp.DAL.Entities.Usuario;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Beca
 {
@@ -332,7 +333,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Beca
                         IdPeriodo = periodo.IdPeriodo,
                         Estado = EstadoBeca.Pendiente,
                         IdUsuarioRegistra = idUsuario,
-                        FechaRegistro = DateTime.Now
+                        FechaRegistro = HoraLocal.Ahora
                     };
                 }
                 else
@@ -410,7 +411,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Beca
                 else
                 {
                     beca.IdUsuarioModifica = idUsuario;
-                    beca.FechaModificacion = DateTime.Now;
+                    beca.FechaModificacion = HoraLocal.Ahora;
                     await _becaRepository.Actualizar(beca, cumplidos);
                 }
 
@@ -452,7 +453,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Beca
 
                 MarcarActiva(beca);
                 beca.IdUsuarioModifica = idUsuario;
-                beca.FechaModificacion = DateTime.Now;
+                beca.FechaModificacion = HoraLocal.Ahora;
 
                 await _becaRepository.Actualizar(beca, null);
 
@@ -485,9 +486,9 @@ namespace ProyectoLNSD_WApp.BLL.Service.Beca
 
                 beca.Estado = EstadoBeca.Inactiva;
                 beca.MotivoDesactivacion = limpio;
-                beca.FechaDesactivacion = DateTime.Now;
+                beca.FechaDesactivacion = HoraLocal.Ahora;
                 beca.IdUsuarioModifica = idUsuario;
-                beca.FechaModificacion = DateTime.Now;
+                beca.FechaModificacion = HoraLocal.Ahora;
 
                 await _becaRepository.Actualizar(beca, null);
 
@@ -633,7 +634,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Beca
         private static void MarcarActiva(BecaEntity beca)
         {
             beca.Estado = EstadoBeca.Activa;
-            beca.FechaActivacion = DateTime.Now;
+            beca.FechaActivacion = HoraLocal.Ahora;
             beca.MotivoDesactivacion = null;
             beca.FechaDesactivacion = null;
         }

@@ -5,6 +5,7 @@ using ProyectoLNSD_WApp.BLL.DTO;
 using ProyectoLNSD_WApp.BLL.Service.Asistencia;
 using ProyectoLNSD_WApp.BLL.Service.Notificaciones;
 using System.Security.Claims;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.Controllers
 {
@@ -142,7 +143,7 @@ namespace ProyectoLNSD_WApp.Controllers
             return File(
                 respuesta.Dato,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"Asistencia_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+                $"Asistencia_{HoraLocal.Ahora:yyyyMMdd_HHmm}.xlsx");
         }
 
         // ---- Cierre del período (MCAF-01-13) ----

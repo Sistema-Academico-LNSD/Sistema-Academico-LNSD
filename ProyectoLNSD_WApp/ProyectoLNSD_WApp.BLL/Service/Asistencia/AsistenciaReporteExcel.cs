@@ -1,5 +1,6 @@
 ﻿using ClosedXML.Excel;
 using ProyectoLNSD_WApp.BLL.DTO;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Asistencia
 {
@@ -16,7 +17,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Asistencia
             hoja.Cell(1, 1).Style.Font.Bold = true;
             hoja.Cell(1, 1).Style.Font.FontSize = 14;
 
-            hoja.Cell(2, 1).Value = $"Período: {nombrePeriodo}   |   Generado el {DateTime.Now:dd/MM/yyyy HH:mm}";
+            hoja.Cell(2, 1).Value = $"Período: {nombrePeriodo}   |   Generado el {HoraLocal.Ahora:dd/MM/yyyy HH:mm}";
             hoja.Cell(3, 1).Value =
                 $"Umbral de alerta: {umbral}%   |   Filas: {lista.Count}   |   Bajo el umbral: {lista.Count(r => r.BajoUmbral)}";
 

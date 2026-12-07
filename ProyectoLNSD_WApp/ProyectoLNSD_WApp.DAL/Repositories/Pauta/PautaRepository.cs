@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProyectoLNSD_WApp.DAL.Data;
 using ProyectoLNSD_WApp.DAL.Entities;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.DAL.Repositories.Pauta
 {
@@ -24,8 +25,8 @@ namespace ProyectoLNSD_WApp.DAL.Repositories.Pauta
             {
                 // El código es consecutivo por año; el índice único protege contra dos altas simultáneas.
                 expediente.Codigo = await GenerarCodigo(expediente.FechaActivacion.Year);
-                expediente.FechaCreacion = DateTime.Now;
-                expediente.FechaActualizacion = DateTime.Now;
+                expediente.FechaCreacion = HoraLocal.Ahora;
+                expediente.FechaActualizacion = HoraLocal.Ahora;
 
                 foreach (var e in estudiantes)
                 {
@@ -134,7 +135,7 @@ namespace ProyectoLNSD_WApp.DAL.Repositories.Pauta
 
                 var expediente = await _context.PautasExpedientes.FindAsync(idExpediente);
                 if (expediente != null)
-                    expediente.FechaActualizacion = DateTime.Now;
+                    expediente.FechaActualizacion = HoraLocal.Ahora;
 
                 await _context.SaveChangesAsync();
                 return true;
@@ -158,7 +159,7 @@ namespace ProyectoLNSD_WApp.DAL.Repositories.Pauta
             existente.VistoBuenoDirector = expediente.VistoBuenoDirector;
             existente.DevolucionRealizada = expediente.DevolucionRealizada;
             existente.ObservacionCierre = expediente.ObservacionCierre;
-            existente.FechaActualizacion = DateTime.Now;
+            existente.FechaActualizacion = HoraLocal.Ahora;
 
             return await _context.SaveChangesAsync() > 0;
         }
@@ -200,8 +201,8 @@ namespace ProyectoLNSD_WApp.DAL.Repositories.Pauta
 
             try
             {
-                formulario.FechaCreacion = DateTime.Now;
-                formulario.FechaActualizacion = DateTime.Now;
+                formulario.FechaCreacion = HoraLocal.Ahora;
+                formulario.FechaActualizacion = HoraLocal.Ahora;
 
                 await _context.PautasFormularios.AddAsync(formulario);
                 await _context.SaveChangesAsync();
@@ -223,7 +224,7 @@ namespace ProyectoLNSD_WApp.DAL.Repositories.Pauta
             existente.Datos = datos;
             existente.Estado = estado;
             existente.IdUsuarioActualiza = idUsuario;
-            existente.FechaActualizacion = DateTime.Now;
+            existente.FechaActualizacion = HoraLocal.Ahora;
             existente.FechaFinalizacion = fechaFinalizacion;
 
             return await _context.SaveChangesAsync() > 0;
@@ -254,7 +255,7 @@ namespace ProyectoLNSD_WApp.DAL.Repositories.Pauta
 
         public async Task RegistrarBitacora(PautaBitacora registro)
         {
-            registro.Fecha = DateTime.Now;
+            registro.Fecha = HoraLocal.Ahora;
             await _context.PautasBitacora.AddAsync(registro);
             await _context.SaveChangesAsync();
         }

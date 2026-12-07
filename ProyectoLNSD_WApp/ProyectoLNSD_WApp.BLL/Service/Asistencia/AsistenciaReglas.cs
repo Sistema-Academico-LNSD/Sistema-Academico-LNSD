@@ -1,5 +1,6 @@
 ﻿using ProyectoLNSD_WApp.BLL.Service.Horario;
 using ProyectoLNSD_WApp.DAL.Entities;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Asistencia
 {
@@ -58,6 +59,6 @@ namespace ProyectoLNSD_WApp.BLL.Service.Asistencia
             return limpio.Length == 0 ? null : limpio;
         }
 
-        public static DateOnly Hoy() => DateOnly.FromDateTime(DateTime.Now);
+        public static DateOnly Hoy() => HoraLocal.Hoy;
     }
 }

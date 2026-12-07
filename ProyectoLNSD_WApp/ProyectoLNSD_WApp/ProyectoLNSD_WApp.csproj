@@ -4,6 +4,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
+		<UserSecretsId>proyecto-lnsd-wapp-3cda9e08-f1b2-4335-9f79-3f6339e6193d</UserSecretsId>
 	</PropertyGroup>
 
 	<ItemGroup>

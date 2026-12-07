@@ -6,6 +6,7 @@ using ProyectoLNSD_WApp.BLL.DTO;
 using ProyectoLNSD_WApp.BLL.Service.Pauta;
 using ProyectoLNSD_WApp.DAL.Data;
 using ProyectoLNSD_WApp.DAL.Entities;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Notificaciones;
 
@@ -42,7 +43,7 @@ public class NotificacionService(AppDbContext db, ILogger<NotificacionService> l
         if (!item.Leida)
         {
             item.Leida = true;
-            item.FechaLectura = DateTime.Now;
+            item.FechaLectura = HoraLocal.Ahora;
             await db.SaveChangesAsync();
         }
         return true;
@@ -121,7 +122,7 @@ public class NotificacionService(AppDbContext db, ILogger<NotificacionService> l
                 {
                     IdUsuario = id, IdTipo = tipo.IdTipo, Titulo = titulo,
                     Mensaje = mensaje, Referencia = referencia, ClaveEvento = claveNormalizada,
-                    FechaCreacion = DateTime.Now
+                    FechaCreacion = HoraLocal.Ahora
                 });
                 creadas++;
             }
@@ -153,7 +154,7 @@ public class NotificacionService(AppDbContext db, ILogger<NotificacionService> l
         string codigo = actualizada ? "CALIFICACION_ACTUALIZADA" : "CALIFICACION_REGISTRADA";
         string clave = $"NOTA:{idNota}:{(actualizada ? "ACTUALIZADA" : "REGISTRADA")}:{nota.FechaModificacion?.Ticks}";
         string nombreEstudiante = $"{estudiante.Usuario.Nombre} {estudiante.Usuario.Apellido}".Trim();
-        string mensaje = $"Se ha {accion} una calificación de {nombreEstudiante} en {curso}. Actividad: {nota.Actividad.Nombre}. Fecha: {DateTime.Now:dd/MM/yyyy HH:mm}.";
+        string mensaje = $"Se ha {accion} una calificación de {nombreEstudiante} en {curso}. Actividad: {nota.Actividad.Nombre}. Fecha: {HoraLocal.Ahora:dd/MM/yyyy HH:mm}.";
         await NotificarUsuarios(codigo, clave, actualizada ? "Calificación actualizada" : "Nueva calificación", mensaje,
             "/Calificacion/MisCalificaciones", new[] { estudiante.Usuario.IdUsuario });
         var encargados = await db.EncargadosEstudiantes.Where(x => x.IdEstudiante == estudiante.IdEstudiante)
@@ -255,9 +256,9 @@ public class NotificacionService(AppDbContext db, ILogger<NotificacionService> l
     {
         var item = await db.InformativoRegistros.AsNoTracking().FirstOrDefaultAsync(x => x.IdInformativo == idInformativo);
         if (item == null || item.Estado != "Publicado") return;
-        if (evento != "CANCELADO" && (item.Eliminado || item.FechaPublicacion > DateTime.Now ||
-            item.Tipo == "Anuncio" && item.FechaVigencia.HasValue && item.FechaVigencia.Value.Date < DateTime.Today ||
-            item.Tipo != "Anuncio" && (item.FechaFin ?? item.FechaInicio).Date < DateTime.Today)) return;
+        if (evento != "CANCELADO" && (item.Eliminado || item.FechaPublicacion > HoraLocal.Ahora ||
+            item.Tipo == "Anuncio" && item.FechaVigencia.HasValue && item.FechaVigencia.Value.Date < HoraLocal.FechaHoy ||
+            item.Tipo != "Anuncio" && (item.FechaFin ?? item.FechaInicio).Date < HoraLocal.FechaHoy)) return;
         string sufijo = item.Tipo == "Anuncio" ? "ANUNCIO" : item.Tipo == "Actividad" ? "ACTIVIDAD" : "EVENTO";
         string accionCodigo = item.Tipo == "Actividad"
             ? (evento switch
@@ -335,7 +336,7 @@ public class NotificacionService(AppDbContext db, ILogger<NotificacionService> l
                 break;
             case "CERRADA":
                 codigo = "PAUTA_CERRADA"; titulo = "Expediente de pauta cerrado";
-                mensaje = $"Se cerró el expediente {exp.Codigo} ({pauta}) el {(exp.FechaCierre ?? DateTime.Now):dd/MM/yyyy}.";
+                mensaje = $"Se cerró el expediente {exp.Codigo} ({pauta}) el {(exp.FechaCierre ?? HoraLocal.Ahora):dd/MM/yyyy}.";
                 if (!string.IsNullOrWhiteSpace(exp.VistoBuenoDirector))
                     mensaje += $" Visto bueno de dirección: {exp.VistoBuenoDirector}.";
                 huella = $"CERRADA:{exp.FechaCierre?.Ticks}";

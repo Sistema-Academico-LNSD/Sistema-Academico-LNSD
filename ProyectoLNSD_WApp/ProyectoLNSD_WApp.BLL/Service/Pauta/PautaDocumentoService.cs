@@ -3,6 +3,7 @@ using ProyectoLNSD_WApp.DAL.Entities;
 using ProyectoLNSD_WApp.DAL.Repositories.Institucion;
 using ProyectoLNSD_WApp.DAL.Repositories.Pauta;
 using ProyectoLNSD_WApp.DAL.Repositories.Usuario;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Pauta
 {
@@ -110,7 +111,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Pauta
                 FechaActivacion = expediente.FechaActivacion,
                 Responsable = $"{expediente.UsuarioResponsable?.Nombre} {expediente.UsuarioResponsable?.Apellido}".Trim(),
                 GeneradoPor = $"{usuario?.Nombre} {usuario?.Apellido}".Trim(),
-                FechaGeneracion = DateTime.Now,
+                FechaGeneracion = HoraLocal.Ahora,
                 EsExpedienteCompleto = completo
             };
 

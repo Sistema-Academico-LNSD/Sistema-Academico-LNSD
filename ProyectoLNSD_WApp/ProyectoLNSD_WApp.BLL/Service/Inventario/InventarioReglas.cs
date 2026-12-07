@@ -1,4 +1,5 @@
 ﻿using System.Text.RegularExpressions;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Inventario
 
@@ -10,7 +11,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Inventario
         public const string EstadoActivo = "Activo";
         public const string EstadoInactivo = "Inactivo";
 
-        public static DateOnly Hoy() => DateOnly.FromDateTime(DateTime.Now);
+        public static DateOnly Hoy() => HoraLocal.Hoy;
 
         public static string? Limpiar(string? texto)
         {

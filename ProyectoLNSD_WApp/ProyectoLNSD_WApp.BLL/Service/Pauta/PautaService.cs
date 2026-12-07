@@ -6,6 +6,7 @@ using ProyectoLNSD_WApp.DAL.Repositories.Estudiante;
 using ProyectoLNSD_WApp.DAL.Repositories.Institucion;
 using ProyectoLNSD_WApp.DAL.Repositories.Pauta;
 using ProyectoLNSD_WApp.DAL.Repositories.Usuario;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Pauta
 {
@@ -110,7 +111,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Pauta
             {
                 NumeroPauta = (byte)pauta.Numero,
                 IdUsuarioResponsable = idUsuario,
-                FechaActivacion = DateOnly.FromDateTime(DateTime.Now),
+                FechaActivacion = HoraLocal.Hoy,
                 IdExpedienteOrigen = dto.IdExpedienteOrigen
             };
 
@@ -215,8 +216,8 @@ namespace ProyectoLNSD_WApp.BLL.Service.Pauta
             if (string.IsNullOrWhiteSpace(vistoBueno))
                 return RespuestaDTO<ExpedienteDetalleDTO>.Error("El visto bueno de la persona directora es requerido para el cierre.", 7022);
 
-            DateTime fechaCierre = dto.FechaCierre ?? DateTime.Now;
-            if (fechaCierre > DateTime.Now.AddDays(1))
+            DateTime fechaCierre = dto.FechaCierre ?? HoraLocal.Ahora;
+            if (fechaCierre > HoraLocal.Ahora.AddDays(1))
                 return RespuestaDTO<ExpedienteDetalleDTO>.Error("La fecha de cierre no puede estar en el futuro.", 7023);
 
             string nombreCierre = string.IsNullOrWhiteSpace(dto.NombreCierre)
@@ -341,7 +342,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Pauta
                 if (faltantes.Count == 0)
                 {
                     estado = EstadosFormularioPauta.Finalizado;
-                    fechaFinalizacion = DateTime.Now;
+                    fechaFinalizacion = HoraLocal.Ahora;
                 }
             }
 
@@ -481,7 +482,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Pauta
         {
             if (!nacimiento.HasValue) return null;
 
-            var hoy = DateOnly.FromDateTime(DateTime.Now);
+            var hoy = HoraLocal.Hoy;
             int edad = hoy.Year - nacimiento.Value.Year;
             if (hoy < nacimiento.Value.AddYears(edad)) edad--;
             return edad < 0 ? null : edad;
@@ -571,7 +572,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Pauta
         {
             var datos = new Dictionary<string, string>
             {
-                ["fecha_hoy"] = DateTime.Now.ToString("yyyy-MM-dd")
+                ["fecha_hoy"] = HoraLocal.Ahora.ToString("yyyy-MM-dd")
             };
 
             var institucion = await _institucionRepository.GetInstitucion();

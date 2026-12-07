@@ -4,6 +4,7 @@ using ProyectoLNSD_WApp.BLL.DTO.Matricula;
 using ProyectoLNSD_WApp.DAL.Entities;
 using MatriculaEntity = global::ProyectoLNSD_WApp.DAL.Entities.Matricula;
 using ProyectoLNSD_WApp.DAL.Repositories.Matricula;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Matricula;
 
@@ -18,7 +19,7 @@ public class MatriculaService(IMatriculaRepository repository) : IMatriculaServi
         var validacion = await ValidarDestino(dto.IdPeriodo, dto.IdGrupo, dto.IdSeccion, dto.IdEstudiante, null, ids, comprobarCapacidad: true);
         if (validacion.Error != null) return RespuestaDTO<MatriculaDetalleDTO>.Error(validacion.Error, validacion.Codigo);
         var m = new MatriculaEntity { IdEstudiante = dto.IdEstudiante, IdPeriodo = dto.IdPeriodo, IdGrupo = dto.IdGrupo, IdSeccion = dto.IdSeccion,
-            FechaMatricula = dto.FechaMatricula ?? DateOnly.FromDateTime(DateTime.Today), Estado = "Activa", Observaciones = Limpiar(dto.Observaciones) };
+            FechaMatricula = dto.FechaMatricula ?? HoraLocal.Hoy, Estado = "Activa", Observaciones = Limpiar(dto.Observaciones) };
         var h = NuevoHistorial(idUsuario, "Registro", null, "Activa", null, dto.IdGrupo, null, dto.IdSeccion, "Matrícula registrada.");
         try { await _repo.GuardarNueva(m, ids, h); }
         catch (DbUpdateException) { return RespuestaDTO<MatriculaDetalleDTO>.Error("Ya existe una matrícula para ese estudiante y período, o los datos incumplen una restricción de la base de datos.", 409); }
@@ -127,7 +128,7 @@ public class MatriculaService(IMatriculaRepository repository) : IMatriculaServi
     {
         if (await _repo.GetById(id) == null) return RespuestaDTO<MatriculaObservacionDTO>.Error("Matrícula no encontrada.", 404);
         if (string.IsNullOrWhiteSpace(dto.Observacion)) return RespuestaDTO<MatriculaObservacionDTO>.Error("La observación no puede estar vacía.", 400);
-        var o = new MatriculaObservacion { IdMatricula=id, Observacion=dto.Observacion.Trim(), FechaRegistro=DateOnly.FromDateTime(DateTime.Today) };
+        var o = new MatriculaObservacion { IdMatricula=id, Observacion=dto.Observacion.Trim(), FechaRegistro=HoraLocal.Hoy };
         await _repo.AgregarObservacion(o);
         return RespuestaDTO<MatriculaObservacionDTO>.Exito(new MatriculaObservacionDTO { IdObservacion=o.IdObservacion, IdMatricula=o.IdMatricula, Observacion=o.Observacion, FechaRegistro=o.FechaRegistro }, "Observación registrada.");
     }

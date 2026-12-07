@@ -70,7 +70,15 @@ namespace ProyectoLNSD_WApp
             // Add services to the container.
             builder.Services.AddControllersWithViews();
 
-            builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("ProyectoLNSDConnection")));
+            // La cadena NO va en appsettings.json: en local, en User Secrets; en la nube, en la configuración del servicio
+            string? cadenaConexion = builder.Configuration.GetConnectionString("ProyectoLNSDConnection");
+
+            if (string.IsNullOrWhiteSpace(cadenaConexion))
+                throw new InvalidOperationException(
+                    "Falta la cadena de conexión 'ProyectoLNSDConnection'. En Visual Studio: clic derecho en el proyecto " +
+                    "> Administrar secretos de usuario. En la nube: Configuración > Cadenas de conexión del servicio.");
+
+            builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(cadenaConexion));
 
             //Inyección de dependencias para repositorios, servicios, etc.
 
@@ -140,7 +148,12 @@ namespace ProyectoLNSD_WApp
             builder.Services.AddScoped<IPasswordHashService, PasswordHashService>();
             builder.Services.AddSingleton<IAlmacenamientoRecursos, AlmacenamientoRecursosLocal>();
             builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
-            builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+
+            // Sin SMTP configurado, el enlace de recuperación se escribe en el log en lugar de enviarse
+            if (builder.Configuration.GetSection("Smtp").Get<SmtpSettings>()?.EstaConfigurado == true)
+                builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+            else
+                builder.Services.AddScoped<IEmailService, CorreoEnLog>();
 
             // Servicios Terceros
             builder.Services.AddAutoMapper(cfg => { }, typeof(MapeoClases));

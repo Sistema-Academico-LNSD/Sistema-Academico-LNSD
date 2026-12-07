@@ -5,6 +5,7 @@ using ProyectoLNSD_WApp.DAL.Repositories.Docente;
 using ProyectoLNSD_WApp.DAL.Repositories.Horario;
 using ProyectoLNSD_WApp.DAL.Repositories.Matricula;
 using ProyectoLNSD_WApp.DAL.Repositories.PeriodoLectivo;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Asistencia
 {
@@ -166,7 +167,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Asistencia
                     return FallaLista("Esta lista ya fue registrada y su usuario no tiene permiso para modificarla", 1407);
 
                 var (nuevos, modificados) = await _asistenciaRepository.GuardarSesion(
-                    clase.IdHorario, fecha, registros, idUsuario, DateTime.Now);
+                    clase.IdHorario, fecha, registros, idUsuario, HoraLocal.Ahora);
 
                 string mensaje = (nuevos, modificados) switch
                 {
@@ -490,7 +491,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Asistencia
                 if (!await _asistenciaRepository.Cerrar(new DAL.Entities.AsistenciaCierre
                 {
                     IdPeriodo = periodo.IdPeriodo,
-                    FechaCierre = DateTime.Now,
+                    FechaCierre = HoraLocal.Ahora,
                     IdUsuario = idUsuario
                 }))
                     return FallaCierre($"El registro de asistencia del período {periodo.Nombre} ya está cerrado", 1408);

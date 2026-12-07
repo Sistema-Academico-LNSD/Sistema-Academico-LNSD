@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using ProyectoLNSD_WApp.BLL.DTO;
 using ProyectoLNSD_WApp.DAL.Repositories.Tiquete;
 using ProyectoLNSD_WApp.DAL.Repositories.Usuario;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Tiquete
 {
@@ -222,7 +223,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Tiquete
         private async Task<string?> GenerarCodigoUnico()
         {
             
-            string fecha = DateTime.Now.ToString("yyyyMMdd");
+            string fecha = HoraLocal.Ahora.ToString("yyyyMMdd");
 
             for (int i = 0; i < IntentosCodigo; i++)
             {

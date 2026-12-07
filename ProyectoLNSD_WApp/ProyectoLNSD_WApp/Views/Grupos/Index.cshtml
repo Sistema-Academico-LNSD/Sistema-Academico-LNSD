@@ -95,7 +95,7 @@
                         <div class="mb-3">
                             <label for="anioGrupo" class="form-label">Año lectivo *</label>
                             <input id="anioGrupo" name="anio" class="form-control" type="number" min="2000" max="2100"
-                                   required value="@DateTime.Today.Year" />
+                                   required value="@HoraLocal.FechaHoy.Year" />
                             <div class="form-text">Debe coincidir con el año de inicio del período lectivo usado en la matrícula.</div>
                         </div>
                     </div>

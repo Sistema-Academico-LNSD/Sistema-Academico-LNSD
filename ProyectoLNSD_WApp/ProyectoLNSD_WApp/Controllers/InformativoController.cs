@@ -8,6 +8,7 @@ using ProyectoLNSD_WApp.DAL.Data;
 using ProyectoLNSD_WApp.DAL.Entities;
 using ProyectoLNSD_WApp.BLL.DTO;
 using ProyectoLNSD_WApp.BLL.Service.Notificaciones;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.Controllers;
 
@@ -24,7 +25,7 @@ public class InformativoController(AppDbContext db, INotificacionService notific
     public async Task<IActionResult> Listar(string tipo = "Todos", DateTime? desde = null, DateTime? hasta = null)
     {
         // Activa automáticamente publicaciones/eventos programados al llegar su fecha.
-        var programados = await db.InformativoRegistros.Where(x => !x.Eliminado && x.Estado == "Programado" && x.FechaPublicacion <= DateTime.Now).ToListAsync();
+        var programados = await db.InformativoRegistros.Where(x => !x.Eliminado && x.Estado == "Programado" && x.FechaPublicacion <= HoraLocal.Ahora).ToListAsync();
         if (programados.Count > 0)
         {
             foreach (var registro in programados) registro.Estado = "Publicado";
@@ -32,10 +33,10 @@ public class InformativoController(AppDbContext db, INotificacionService notific
             foreach (var registro in programados)
                 await notificacionService.NotificarInformativo(registro.IdInformativo, "PUBLICADO");
         }
-        var hoy = DateTime.Today;
+        var hoy = HoraLocal.FechaHoy;
         var q = db.InformativoRegistros.AsNoTracking().Where(x => !x.Eliminado);
         if (!EsGestor)
-            q = q.Where(x => x.Estado == "Publicado" && x.FechaPublicacion <= DateTime.Now &&
+            q = q.Where(x => x.Estado == "Publicado" && x.FechaPublicacion <= HoraLocal.Ahora &&
                 (x.Tipo == "Anuncio" ? x.FechaVigencia == null || x.FechaVigencia >= hoy :
                  x.Tipo == "Evento" ? (x.FechaFin ?? x.FechaInicio) >= hoy : true));
         if (tipo != "Todos") q = q.Where(x => x.Tipo == tipo);
@@ -52,9 +53,9 @@ public class InformativoController(AppDbContext db, INotificacionService notific
     {
         var item = await db.InformativoRegistros.AsNoTracking().FirstOrDefaultAsync(x => x.IdInformativo == id && !x.Eliminado);
         if (item == null) return NotFound(new { esCorrecto = false, mensaje = "El registro no fue encontrado." });
-        if (!EsGestor && (item.Estado != "Publicado" || item.FechaPublicacion > DateTime.Now ||
-            item.Tipo == "Anuncio" && item.FechaVigencia.HasValue && item.FechaVigencia.Value.Date < DateTime.Today ||
-            item.Tipo == "Evento" && (item.FechaFin ?? item.FechaInicio).Date < DateTime.Today)) return Forbid();
+        if (!EsGestor && (item.Estado != "Publicado" || item.FechaPublicacion > HoraLocal.Ahora ||
+            item.Tipo == "Anuncio" && item.FechaVigencia.HasValue && item.FechaVigencia.Value.Date < HoraLocal.FechaHoy ||
+            item.Tipo == "Evento" && (item.FechaFin ?? item.FechaInicio).Date < HoraLocal.FechaHoy)) return Forbid();
         return Json(new { esCorrecto = true, dato = item });
     }
 
@@ -83,12 +84,12 @@ public class InformativoController(AppDbContext db, INotificacionService notific
         var descripcionNormalizada = dto.Descripcion.Trim().ToLower();
         var duplicado = await db.InformativoRegistros.AnyAsync(x => !x.Eliminado && x.IdInformativo != dto.IdInformativo && x.Tipo == tipo &&
             ((x.Titulo.ToLower() == tituloNormalizado && x.Descripcion.ToLower() == descripcionNormalizada &&
-              (tipo == "Anuncio" ? x.FechaVigencia == null || x.FechaVigencia >= DateTime.Today : x.FechaInicio.Date == dto.FechaInicio.Date)) ||
+              (tipo == "Anuncio" ? x.FechaVigencia == null || x.FechaVigencia >= HoraLocal.FechaHoy : x.FechaInicio.Date == dto.FechaInicio.Date)) ||
              (tipo == "Evento" && x.FechaInicio.Date == dto.FechaInicio.Date && x.HoraInicio == horaEvento &&
               x.Ubicacion != null && x.Ubicacion.ToLower() == ubicacionEvento)));
         if (duplicado && !dto.ConfirmarDuplicado) return Json(new { esCorrecto = false, duplicado = true, mensaje = "Ya existe un registro similar vigente. ¿Desea continuar?" });
 
-        var estado = dto.Estado == "Borrador" ? "Borrador" : dto.FechaPublicacion > DateTime.Now ? "Programado" : "Publicado";
+        var estado = dto.Estado == "Borrador" ? "Borrador" : dto.FechaPublicacion > HoraLocal.Ahora ? "Programado" : "Publicado";
         var fechas = new List<DateTime> { dto.FechaInicio };
         if (dto.IdInformativo == 0 && tipo == "Actividad" && dto.Recurrencia != "Ninguna" && dto.RepetirHasta.HasValue)
         {
@@ -112,7 +113,7 @@ public class InformativoController(AppDbContext db, INotificacionService notific
         {
             var item = await db.InformativoRegistros.FirstOrDefaultAsync(x => x.IdInformativo == dto.IdInformativo && !x.Eliminado);
             if (item == null) return NotFound(new { esCorrecto = false, mensaje = "El registro ya no existe." });
-            eraPublicado = item.Estado == "Publicado" && item.FechaPublicacion <= DateTime.Now;
+            eraPublicado = item.Estado == "Publicado" && item.FechaPublicacion <= HoraLocal.Ahora;
             huellaAnterior = CrearHuella(item);
             Aplicar(item, dto, tipo, estado);
             huellaNueva = CrearHuella(item);

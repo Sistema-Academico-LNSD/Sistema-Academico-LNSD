@@ -8,6 +8,7 @@ using ProyectoLNSD_WApp.DAL.Repositories.Estudiante;
 using ProyectoLNSD_WApp.DAL.Repositories.PeriodoLectivo;
 using ProyectoLNSD_WApp.DAL.Repositories.Recurso;
 using System.Drawing;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Recurso
 {
@@ -149,9 +150,9 @@ namespace ProyectoLNSD_WApp.BLL.Service.Recurso
                         1206);
 
                 // 5. Fecha de publicación (HU 01-02, esc. 4): sin fecha se usa hoy; no puede ser futura
-                DateTime fecha = (dto.FechaPublicacion ?? DateTime.Today).Date;
+                DateTime fecha = (dto.FechaPublicacion ?? HoraLocal.FechaHoy).Date;
 
-                if (fecha.Year < 2000 || fecha > DateTime.Today)
+                if (fecha.Year < 2000 || fecha > HoraLocal.FechaHoy)
                     return Falla("La fecha de publicación no es válida", 1207);
 
                 var recurso = new DAL.Entities.RecursoAcademico
@@ -366,7 +367,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Recurso
 
                 DateTime fecha = (dto.FechaPublicacion ?? actual.FechaPublicacion).Date;
 
-                if (fecha.Year < 2000 || fecha > DateTime.Today)
+                if (fecha.Year < 2000 || fecha > HoraLocal.FechaHoy)
                     return Falla("La fecha de publicación no es válida", 1207);
 
                 var editado = new DAL.Entities.RecursoAcademico
@@ -758,7 +759,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Recurso
             hoja.Cell(1, 1).Style.Font.Bold = true;
             hoja.Cell(1, 1).Style.Font.FontSize = 14;
 
-            hoja.Cell(2, 1).Value = $"Generado el {DateTime.Now:dd/MM/yyyy HH:mm}";
+            hoja.Cell(2, 1).Value = $"Generado el {HoraLocal.Ahora:dd/MM/yyyy HH:mm}";
             hoja.Cell(3, 1).Value = $"Docente: {docente}   |   Curso: {curso}   |   Total: {lista.Count}";
 
             string[] encabezados =

@@ -5,6 +5,7 @@ using ProyectoLNSD_WApp.DAL.Repositories.Estudiante;
 using ProyectoLNSD_WApp.DAL.Repositories.Grado;
 using ProyectoLNSD_WApp.DAL.Repositories.Rol;
 using ProyectoLNSD_WApp.DAL.Repositories.Usuario;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Estudiante
 {
@@ -188,7 +189,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Estudiante
                 return "Nombre, apellidos, identificación y correo son requeridos";
             }
 
-            DateOnly hoy = DateOnly.FromDateTime(DateTime.Today);
+            DateOnly hoy = HoraLocal.Hoy;
 
             if (!dto.FechaNacimiento.HasValue)
                 return "La fecha de nacimiento es requerida";

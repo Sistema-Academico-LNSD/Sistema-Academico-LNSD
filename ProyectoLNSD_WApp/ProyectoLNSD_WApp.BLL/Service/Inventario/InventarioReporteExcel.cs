@@ -1,5 +1,6 @@
 ﻿using ClosedXML.Excel;
 using ProyectoLNSD_WApp.BLL.DTO;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Inventario
 {
@@ -57,7 +58,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Inventario
             var hoja = libro.Worksheets.Add("Movimientos");
 
             Titulo(hoja, "Sistema Académico LNSD - Reporte de movimientos de inventario",
-                $"Generado el {DateTime.Now:dd/MM/yyyy HH:mm}   |   Período: {reporte.Desde:dd/MM/yyyy} al {reporte.Hasta:dd/MM/yyyy}",
+                $"Generado el {HoraLocal.Ahora:dd/MM/yyyy HH:mm}   |   Período: {reporte.Desde:dd/MM/yyyy} al {reporte.Hasta:dd/MM/yyyy}",
                 $"Tipo: {reporte.Categoria}   |   {reporte.Tipo}   |   Entradas: {reporte.TotalEntradas}   |   Salidas: {reporte.TotalSalidas}");
 
             string[] encabezados =

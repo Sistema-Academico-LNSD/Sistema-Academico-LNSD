@@ -4,6 +4,7 @@ using ProyectoLNSD_WApp.Authorization;
 using ProyectoLNSD_WApp.BLL.DTO;
 using ProyectoLNSD_WApp.BLL.Service.Inventario;
 using System.Security.Claims;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.Controllers
 {
@@ -160,7 +161,7 @@ namespace ProyectoLNSD_WApp.Controllers
             return File(
                 respuesta.Dato,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"Inventario_Existencias_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+                $"Inventario_Existencias_{HoraLocal.Ahora:yyyyMMdd_HHmm}.xlsx");
         }
 
         [HttpGet]
@@ -182,7 +183,7 @@ namespace ProyectoLNSD_WApp.Controllers
             return File(
                 respuesta.Dato,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"Inventario_Movimientos_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+                $"Inventario_Movimientos_{HoraLocal.Ahora:yyyyMMdd_HHmm}.xlsx");
         }
 
         /// Estadísticas solo para administración y dirección (MIVF-01-18).

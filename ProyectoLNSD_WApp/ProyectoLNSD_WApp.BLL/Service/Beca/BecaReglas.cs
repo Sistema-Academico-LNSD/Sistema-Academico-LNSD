@@ -1,6 +1,7 @@
 ﻿using ProyectoLNSD_WApp.DAL.Entities;
 using ProyectoLNSD_WApp.DAL.Repositories.Beca;
 using PeriodoEntity = ProyectoLNSD_WApp.DAL.Entities.PeriodoLectivo;
+using ProyectoLNSD_WApp.DAL.Tiempo;
 
 namespace ProyectoLNSD_WApp.BLL.Service.Beca
 {
@@ -18,7 +19,7 @@ namespace ProyectoLNSD_WApp.BLL.Service.Beca
         public const string VigenciaPorIniciar = "Por iniciar";
         public const string VigenciaVencida = "Vencida";
 
-        public static DateOnly Hoy() => DateOnly.FromDateTime(DateTime.Now);
+        public static DateOnly Hoy() => HoraLocal.Hoy;
 
         public static bool PeriodoFinalizado(PeriodoEntity periodo, DateOnly hoy) => periodo.FechaFin < hoy;
 

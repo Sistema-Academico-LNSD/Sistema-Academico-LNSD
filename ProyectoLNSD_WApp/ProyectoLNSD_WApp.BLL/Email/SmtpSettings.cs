@@ -9,5 +9,11 @@
         public string Password { get; set; } = string.Empty;
         public string From { get; set; } = string.Empty;
         public string FromName { get; set; } = "Campus Virtual LNSD";
+
+        public bool EstaConfigurado =>
+            !string.IsNullOrWhiteSpace(Host) &&
+            !string.IsNullOrWhiteSpace(User) &&
+            !string.IsNullOrWhiteSpace(Password) &&
+            !string.IsNullOrWhiteSpace(From);
     }
 }
